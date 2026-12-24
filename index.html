@@ -788,6 +788,7 @@ function buildStress(){
       '</div></div>'+
       '<div class="sloc" id="sloc'+id+'"><input class="slocinp" id="sl'+id+'" type="text" placeholder="Location (e.g. SW bedroom, hallway ceiling)"></div>';
     el.appendChild(d);
+    d.querySelector('.slocinp').addEventListener('input',function(){sdata[id].loc=this.value.trim();});
     d.querySelectorAll('.sp').forEach(function(btn){
       btn.addEventListener('click',function(){setSev(this.dataset.id,this.dataset.sev);});
     });
