@@ -36,7 +36,7 @@ html,body{height:100%;overflow:hidden;font-family:-apple-system,"Helvetica Neue"
 .slbl{font-size:9px;color:rgba(255,255,255,.28);letter-spacing:.5px;text-transform:uppercase}
 .stab.done .slbl{color:rgba(255,255,255,.45)}
 .stab.active .slbl{color:var(--cyan)}
-.scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:100px}
+.scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:20px}
 .shead{background:var(--navy);padding:18px 16px 16px}
 .seyebrow{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--cyan);margin-bottom:5px}
 .stitle{font-size:24px;font-weight:700;color:white;line-height:1.2}
@@ -118,7 +118,7 @@ textarea{resize:none;line-height:1.6}
 .sp.sex{background:#fee2e2;border-color:#fca5a5;color:#991b1b}
 .sloc{display:none;padding:0 14px 14px;border-top:1px solid var(--g100)}
 .sitem.hit .sloc{display:block}
-.slocinp{width:100%;margin-top:10px;padding:10px 12px;font-size:14px;border:1.5px solid var(--g200);border-radius:8px;background:var(--g50);font-family:inherit;outline:none}
+.slocinp{width:100%;margin-top:10px;padding:10px 12px;font-size:16px;border:1.5px solid var(--g200);border-radius:8px;background:var(--g50);font-family:inherit;outline:none}
 .slocinp:focus{border-color:var(--blue)}
 .flist{display:flex;flex-direction:column;gap:10px}
 .fitem{border:1.5px solid var(--g200);border-radius:12px;background:white;overflow:hidden;transition:border-color .15s}
@@ -185,7 +185,7 @@ textarea{resize:none;line-height:1.6}
 .dlvico{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
 .dlvtit{font-size:15px;font-weight:700;color:var(--navy)}
 .dlvsub{font-size:12px;color:var(--g400);margin-top:2px}
-.botnav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:white;border-top:1px solid var(--g200);padding:10px 16px;padding-bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:10px;z-index:200}
+.botnav{flex-shrink:0;width:100%;background:white;border-top:1px solid var(--g200);padding:10px 16px;padding-bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:10px;z-index:200}
 .btnback{flex:0 0 56px;height:54px;border:1.5px solid var(--g200);border-radius:12px;background:white;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--g600)}
 .btnback:active{background:var(--g100)}
 .btnnext{flex:1;height:54px;background:var(--blue);color:white;border:none;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit}
@@ -223,7 +223,7 @@ textarea{resize:none;line-height:1.6}
 @keyframes spin{to{transform:rotate(360deg)}}
 .opinion-status{font-size:13px;color:rgba(255,255,255,.8);font-weight:600}
 .opinion-text{padding:16px}
-.opinion-ta{width:100%;padding:14px;font-size:14px;line-height:1.8;border:1.5px solid var(--g200);border-radius:10px;background:var(--g50);font-family:inherit;color:var(--g800);resize:none;outline:none;min-height:220px;transition:border-color .15s}
+.opinion-ta{width:100%;padding:14px;font-size:16px;line-height:1.8;border:1.5px solid var(--g200);border-radius:10px;background:var(--g50);font-family:inherit;color:var(--g800);resize:none;outline:none;min-height:220px;transition:border-color .15s}
 .opinion-ta:focus{border-color:var(--blue);background:white}
 .approve-btn{display:block;width:100%;padding:16px;background:var(--grn);color:white;border:none;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:10px;letter-spacing:.3px}
 .approve-btn:active{background:#3a8a5f;transform:scale(.98)}
@@ -450,7 +450,7 @@ textarea{resize:none;line-height:1.6}
         <div id="prchk"></div>
         <div style="margin-top:12px">
           <label style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--g600);margin-bottom:6px;display:block">Additional Notes</label>
-          <textarea id="prnotes" rows="3" style="width:100%;padding:12px;font-size:15px;border:1.5px solid var(--g200);border-radius:8px;background:var(--g50);font-family:inherit;outline:none;resize:none;line-height:1.5" placeholder="Any additional details about the prior repair..."></textarea>
+          <textarea id="prnotes" rows="3" style="width:100%;padding:12px;font-size:16px;border:1.5px solid var(--g200);border-radius:8px;background:var(--g50);font-family:inherit;outline:none;resize:none;line-height:1.5" placeholder="Any additional details about the prior repair..."></textarea>
         </div>
         <div class="ibox amb" style="margin-top:12px"><strong>Report impact:</strong> When prior repair is confirmed, the Foundation Limitation -- Prior Repair / Altered Load Path disclosure will be included as a mandatory section in the report.</div>
       </div>
@@ -815,13 +815,13 @@ function buildFactors(){
     var flds=f.fields.map(function(fi){
       var inp='';
       if(fi.t==='sel'){
-        inp='<select id="ff'+fi.id+'" style="width:100%;padding:12px;font-size:15px;border:1.5px solid var(--g200);border-radius:8px;background:var(--g50);font-family:inherit;appearance:none;-webkit-appearance:none;outline:none"><option value="">Select...</option>';
+        inp='<select id="ff'+fi.id+'" style="width:100%;padding:12px;font-size:16px;border:1.5px solid var(--g200);border-radius:8px;background:var(--g50);font-family:inherit;appearance:none;-webkit-appearance:none;outline:none"><option value="">Select...</option>';
         fi.opts.forEach(function(o){inp+='<option>'+o+'</option>';});
         inp+='</select>';
       } else if(fi.t==='ta'){
-        inp='<textarea id="ff'+fi.id+'" rows="3" placeholder="'+fi.ph+'" style="width:100%;padding:12px;font-size:15px;border:1.5px solid var(--g200);border-radius:8px;background:var(--g50);font-family:inherit;outline:none;resize:none;line-height:1.5"></textarea>';
+        inp='<textarea id="ff'+fi.id+'" rows="3" placeholder="'+fi.ph+'" style="width:100%;padding:12px;font-size:16px;border:1.5px solid var(--g200);border-radius:8px;background:var(--g50);font-family:inherit;outline:none;resize:none;line-height:1.5"></textarea>';
       } else {
-        inp='<input type="text" id="ff'+fi.id+'" placeholder="'+fi.ph+'" style="width:100%;padding:12px;font-size:15px;border:1.5px solid var(--g200);border-radius:8px;background:var(--g50);font-family:inherit;outline:none">';
+        inp='<input type="text" id="ff'+fi.id+'" placeholder="'+fi.ph+'" style="width:100%;padding:12px;font-size:16px;border:1.5px solid var(--g200);border-radius:8px;background:var(--g50);font-family:inherit;outline:none">';
       }
       return '<div><span class="ffl">'+fi.lbl+'</span>'+inp+'</div>';
     }).join('');
@@ -1431,6 +1431,19 @@ function buildReport(){
 
   '</body></html>';
 }
+
+// iPhone Safari can leave the page shifted after the keyboard closes, which moves the Continue bar.
+// Once no field is in use, put the page back.
+function resetViewport(){
+  setTimeout(function(){
+    var a=document.activeElement;
+    if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
+    window.scrollTo(0,0);
+    document.body.scrollTop=0;
+  },60);
+}
+document.addEventListener('focusout',resetViewport);
+if(window.visualViewport) window.visualViewport.addEventListener('resize',resetViewport);
 
 document.getElementById('fdate').value=new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
 document.getElementById('elevmapcard').style.display='none';
