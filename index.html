@@ -264,24 +264,12 @@ textarea{resize:none;line-height:1.6}
   </div>
   <div class="card">
     <div class="field">
-      <span class="flbl">Inspector</span>
-      <div class="tiles">
-        <div class="tile" id="it0" onclick="pickI(0,'Neil Arnold','23450')">
-          <div class="iav" id="iav0">NA</div>
-          <div style="flex:1"><div class="iname">Neil Arnold</div><div class="ilic">Foundation Specialist -- TREC #23450</div></div>
-          <div class="ichk"><div class="chkmark"></div></div>
-        </div>
-        <div class="tile" id="it1" onclick="pickI(1,'Kevin Cunningham','23460')">
-          <div class="iav" id="iav1">KC</div>
-          <div style="flex:1"><div class="iname">Kevin Cunningham</div><div class="ilic">Foundation Specialist -- TREC #23460</div></div>
-          <div class="ichk"><div class="chkmark"></div></div>
-        </div>
-        <div class="tile" id="it2" onclick="pickI(2,'Nathan Cartwright','24069')">
-          <div class="iav" id="iav2">NC</div>
-          <div style="flex:1"><div class="iname">Nathan Cartwright</div><div class="ilic">Foundation Specialist -- TREC #24069</div></div>
-          <div class="ichk"><div class="chkmark"></div></div>
-        </div>
-      </div>
+      <label class="flbl" for="finsp">Inspector</label>
+      <select id="finsp" onchange="pickI(this.value)"><option value="">Select inspector</option></select>
+      <label id="licrow" style="display:none;align-items:center;gap:10px;padding:12px 2px 0;font-size:14px;color:var(--g600,#475569)">
+        <input type="checkbox" id="flic" onchange="setLic(this.checked)" style="appearance:auto;-webkit-appearance:checkbox;width:22px;height:22px;padding:0;flex-shrink:0;accent-color:var(--blue,#1a6fd4)">
+        <span id="lictxt"></span>
+      </label>
     </div>
   </div>
   <div class="gap"></div>
@@ -596,7 +584,7 @@ var ANTHROPIC_KEY='YOUR-API-KEY-HERE';
 // ─────────────────────────────────────────────────────
 var S=0;
 var signs={hi:1,lo:-1};
-var st={insp:null,iname:'',ilic:'',type:null,tlabel:'',needsElev:false,verdict:null,tier:null,diff:null,fu:null,det:null,detloc:null,defl:null,tilt:null,tolst:null,span:null,pr:null,prev:[]};
+var st={insp:null,iname:'',ilic:'',showLic:true,type:null,tlabel:'',needsElev:false,verdict:null,tier:null,diff:null,fu:null,det:null,detloc:null,defl:null,tilt:null,tolst:null,span:null,pr:null,prev:[]};
 var sdata={};
 var fdata={};
 
@@ -666,12 +654,34 @@ function go(n){
   document.querySelector('.scroll').scrollTop=0;
 }
 
-function pickI(idx,name,lic){
-  st.insp=idx; st.iname=name; st.ilic=lic;
-  [0,1,2].forEach(function(i){document.getElementById('it'+i).classList.toggle('sel',i===idx);});
-  var c=document.getElementById('ichip');
-  c.textContent=name; c.classList.add('set');
+// To add an inspector, add a line here.
+var INSPECTORS=[
+  {name:'Neil Arnold',lic:'23450'},
+  {name:'Kevin Cunningham',lic:'23460'},
+  {name:'Nathan Cartwright',lic:'24069'}
+];
+// Each inspector's license choice is remembered on this phone. It is shown unless turned off.
+function licPref(name,val){
+  try{
+    if(val===undefined) return localStorage.getItem('rp_lic_'+name)!=='off';
+    localStorage.setItem('rp_lic_'+name,val?'on':'off');
+  }catch(e){}
+  return val===undefined?true:val;
 }
+function pickI(v){
+  var p=v===''?null:INSPECTORS[+v], c=document.getElementById('ichip');
+  st.insp=p?+v:null; st.iname=p?p.name:''; st.ilic=p?p.lic:'';
+  c.textContent=p?p.name:'Select inspector'; c.classList.toggle('set',!!p);
+  document.getElementById('licrow').style.display=p?'flex':'none';
+  if(p){
+    st.showLic=licPref(p.name);
+    document.getElementById('flic').checked=st.showLic;
+    document.getElementById('lictxt').textContent='Show license on the report (TREC #'+p.lic+')';
+  }
+}
+function setLic(on){ st.showLic=on; licPref(st.iname,on); }
+function licText(before,label,after){ return st.showLic&&st.ilic?before+label+st.ilic+after:''; }
+INSPECTORS.forEach(function(p,i){ document.getElementById('finsp').add(new Option(p.name,i)); });
 
 function pickT(idx,label,needsElev){
   st.type=idx; st.tlabel=label; st.needsElev=needsElev;
@@ -1129,7 +1139,7 @@ function approveOpinion(){
 
 function fillReview(){
   document.getElementById('rvinsp').textContent=st.iname||'--';
-  document.getElementById('rvinspsub').textContent=st.iname?'TREC #'+st.ilic+' -- Foundation Specialist -- Pier-less Foundation Services':'Select inspector in Step 1';
+  document.getElementById('rvinspsub').textContent=st.iname?licText('','TREC #',' -- ')+'Foundation Specialist -- Pier-less Foundation Services':'Select inspector in Step 1';
   var addr=document.getElementById('faddr').value;
   var clnt=document.getElementById('fclnt').value;
   var ph=document.getElementById('fphone').value;
@@ -1308,7 +1318,7 @@ function buildReport(){
   if(ffound) infoRows+='<tr><td>Foundation Type</td><td>'+ffound+'</td></tr>';
   if(fpvr) infoRows+='<tr><td>PVR Zone</td><td>'+fpvr+'</td></tr>';
   if(clnt) infoRows+='<tr><td>Client</td><td>'+clnt+(ph?' &bull; '+ph:'')+(em?' &bull; '+em:'')+'</td></tr>';
-  infoRows+='<tr><td>Inspector</td><td>'+st.iname+' &bull; TREC #'+st.ilic+'</td></tr>';
+  infoRows+='<tr><td>Inspector</td><td>'+st.iname+licText(' &bull; ','TREC #','')+'</td></tr>';
   infoRows+='<tr><td>Company</td><td>Pier-less Foundation Services LLC &bull; Independent &bull; Veteran-Owned</td></tr>';
 
   var opinionHtml=opinionText.split('\n\n').map(function(p){return p.trim()?'<p>'+esc(p.replace(/\n/g,' '))+'</p>':'';}).join('');
@@ -1425,7 +1435,7 @@ function buildReport(){
         '<img src="'+LOGO+'" style="height:52px;width:auto" alt="Pier-less Foundation Services">'+
         '<div class="tagline">A Pier-less Foundation is Fear-less&trade;</div>'+
         '<div class="closing-sub">Independent &bull; Unbiased &bull; Veteran-Owned &bull; No repairs sold &bull; No referral fees accepted<br>'+
-        st.iname+' &mdash; TREC License #'+st.ilic+' &mdash; Foundation Specialist &mdash; Pier-less Foundation Services LLC</div>'+
+        st.iname+licText(' &mdash; ','TREC License #','')+' &mdash; Foundation Specialist &mdash; Pier-less Foundation Services LLC</div>'+
       '</div>'+
     '</div>'+
   '</div>'+
