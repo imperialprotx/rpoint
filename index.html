@@ -225,6 +225,16 @@ textarea{resize:none;line-height:1.6}
 .opinion-text{padding:16px}
 .opinion-ta{width:100%;padding:14px;font-size:16px;line-height:1.8;border:1.5px solid var(--g200);border-radius:10px;background:var(--g50);font-family:inherit;color:var(--g800);resize:none;outline:none;min-height:220px;transition:border-color .15s}
 .opinion-ta:focus{border-color:var(--blue);background:white}
+.jtit{font-size:16px;font-weight:700;color:var(--g800)}
+.jsub{font-size:14px;color:var(--g600);margin-top:4px;line-height:1.45}
+.jsub:empty{display:none}
+.jbtn{display:block;width:100%;margin-top:12px;padding:14px;background:white;color:var(--blue);border:1.5px solid var(--blue);border-radius:10px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer}
+.jstats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.jstat{padding:12px 6px;background:white;color:var(--g600);border:1.5px solid var(--g200);border-radius:10px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer}
+.jstat.sel{background:var(--bl);border-color:var(--blue);color:var(--blue)}
+.jmsg{margin-top:10px;padding:12px;border-radius:10px;background:var(--ambbg);border:1.5px solid var(--ambbd);color:var(--ambtx);font-size:14px;line-height:1.45}
+.jmsg.ok{background:var(--grnbg);border-color:var(--grnbd);color:var(--grntx)}
+.jrow{display:block;width:100%;text-align:left;padding:14px 4px;background:white;border:none;border-bottom:1px solid var(--g200);font-family:inherit;cursor:pointer}
 .approve-btn{display:block;width:100%;padding:16px;background:var(--grn);color:white;border:none;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:10px;letter-spacing:.3px}
 .approve-btn:active{background:#3a8a5f;transform:scale(.98)}
 .approved-badge{display:none;background:var(--grnbg);border:1.5px solid var(--grnbd);border-radius:10px;padding:12px 16px;font-size:14px;font-weight:700;color:var(--grntx);text-align:center;margin-top:10px}
@@ -261,6 +271,31 @@ textarea{resize:none;line-height:1.6}
   <div class="shead">
     <div class="seyebrow">Step 1 of 7 -- Inspection Setup</div>
     <div class="stitle">Select <em>Inspector</em> &amp; Type</div>
+  </div>
+  <div id="jobhome0">
+  <div class="card" id="jobcard">
+    <span class="flbl" id="joblbl">Pier-less Job</span>
+    <div id="jobinfo" style="display:none">
+      <div class="jtit" id="jobtit"></div>
+      <div class="jsub" id="jobsub"></div>
+      <div class="jsub" id="jobsvc"></div>
+      <div class="jsub" id="jobnotes" style="white-space:pre-line"></div>
+      <div class="flbl" style="margin:14px 0 8px">Job progress on the dashboard</div>
+      <div class="jstats" id="jobstats"></div>
+    </div>
+    <div class="jmsg" id="jobmsg" style="display:none"></div>
+    <div id="jobcode" style="display:none;margin-top:12px">
+      <label class="flbl" for="teamcode">Team Code</label>
+      <input type="password" id="teamcode" data-nosave autocomplete="current-password" autocapitalize="off">
+      <button class="jbtn" onclick="saveCode()">Connect</button>
+    </div>
+    <button class="jbtn" id="jobpick" onclick="showJobs()">Choose a Job</button>
+    <div id="joblist" style="display:none;margin-top:12px">
+      <input type="search" id="jobfind" data-nosave placeholder="Search name, address or number" oninput="listJobs()">
+      <div id="jobrows"></div>
+    </div>
+  </div>
+  <div class="gap"></div>
   </div>
   <div class="card">
     <div class="field">
@@ -316,6 +351,7 @@ textarea{resize:none;line-height:1.6}
     <div class="field"><label class="flbl">Square Footage</label><input type="text" id="fsqft" placeholder="e.g. 2,400" inputmode="numeric"></div>
     <div class="field"><label class="flbl">Stories</label><select id="fstories"><option value="">Select</option><option>1 Story</option><option>1.5 Story</option><option>2 Story</option></select></div>
     <div class="field"><label class="flbl">Inspection Date</label><input type="text" id="fdate"></div>
+    <div class="field"><label class="flbl">Inspection Time</label><input type="text" id="ftime" placeholder="e.g. 1:00 PM"></div>
     <div class="field"><label class="flbl">Foundation Type</label><select id="ffound"><option value="">Select type</option><option>Slab on Ground / Post-Tension Cable</option><option>Slab on Ground / Conventional Reinforced</option><option>Pier &amp; Beam</option><option>Slab on Ground / Type Unknown</option></select></div>
     <div class="field" style="margin-bottom:0"><label class="flbl">PVR Zone</label><input type="text" id="fpvr" placeholder="Auto-filled from zip or enter manually"><div class="ibox" style="margin-top:8px">PVR auto-suggests from the zip code in the address above. Confirm or adjust as needed.</div></div>
   </div>
@@ -543,6 +579,7 @@ textarea{resize:none;line-height:1.6}
     <div class="seyebrow">Step 7 of 7 -- Review &amp; Generate</div>
     <div class="stitle">Report <em>Summary</em></div>
   </div>
+  <div id="jobhome6"></div>
   <div style="background:var(--navy);border-bottom:1px solid rgba(255,255,255,.08);padding:16px">
     <div class="rvlbl" style="color:rgba(255,255,255,.4)">Inspector</div>
     <div class="rvval" style="color:white" id="rvinsp">--</div>
@@ -651,6 +688,7 @@ function go(n){
   bn.style.display=n===6?'none':'block';
   bn.textContent=n===5?'Review Report':'Continue';
   if(n===6) fillReview();
+  if(n===0||n===6) document.getElementById('jobhome'+n).appendChild(document.getElementById('jobcard'));
   document.querySelector('.scroll').scrollTop=0;
 }
 
@@ -698,6 +736,7 @@ function upld(inp,zid,fnid){
     fileData[key]=e.target.result;
     document.getElementById(zid).classList.add('filled');
     document.getElementById(fnid).textContent='OK: '+inp.files[0].name;
+    touched=true; saveDraft().catch(function(){});
   };
   reader.readAsDataURL(inp.files[0]);
 }
@@ -1181,16 +1220,14 @@ function fillReview(){
   }
 }
 
+// Client messages follow the Pier-less copy rules: plain sentences, no dashes, no license number, signed by the company.
 function buildEmail(){
-  var addr=document.getElementById('faddr').value||'your property';
-  var date=document.getElementById('fdate').value||'';
-  var clnt=document.getElementById('fclnt').value||'Client';
-  var vLbls=['Performing as Intended','Performing / Maintenance Recommended','Borderline / Mitigation Action','Not Performing / Corrective Action'];
-  var tiers=['Within Normal Tolerance','Monitor & Maintain','Elevated Deviation','Significant Differential Movement'];
-  var fuLbls={1:'Full Functional Utility',2:'Minimally Diminished Utility',3:'Diminished Functional Utility',4:'Significantly Impaired Utility'};
-  var subj='R Point Foundation Inspection Report -- '+addr+' -- '+date;
-  var body='Dear '+clnt+',\n\nThank you for choosing Pier-less Foundation Services for your independent foundation evaluation. Your '+st.tlabel+' report for the property at '+addr+' has been completed.\n\nINSPECTION SUMMARY\n------------------\nProperty: '+addr+'\nInspection Type: '+st.tlabel+'\nDate: '+date+'\nFoundation Type: '+(document.getElementById('ffound').value||'Not recorded')+'\nPVR Zone: '+(document.getElementById('fpvr').value||'Not recorded')+'\n\nELEVATION FINDINGS\n------------------\nApproximate Total Differential: '+(st.diff!==null?'approx. '+st.diff.toFixed(1)+'"':'Not recorded')+'\nElevation Classification: '+(st.tier!==null?tiers[st.tier]:'Not recorded')+(st.defl?'\nApproximate Deflection Ratio: '+st.defl+' | Approximate Tilt Rate: '+st.tilt:'')+'\n\nFUNCTIONAL UTILITY\n------------------\n'+(st.fu?fuLbls[st.fu]:'Not recorded')+'\n\nPERFORMANCE VERDICT\n------------------\n'+(st.verdict!==null?vLbls[st.verdict]:'Not recorded')+'\n\nYour full written report will be delivered separately as a PDF document.\n\n'+st.iname+'\nFoundation Specialist | TREC License #'+st.ilic+'\nPier-less Foundation Services LLC\ninspectmyslab.com | (281) 889-0135\n\nIndependent - Unbiased - Veteran-Owned - No repairs sold\nA Pier-less Foundation is Fear-less';
-  return {subj:subj,body:body};
+  var v=function(id){return document.getElementById(id).value.trim();};
+  var addr=v('faddr')||'your property', date=v('fdate'), first=v('fclnt').split(/\s+/)[0];
+  var body='Hello'+(first?' '+first:'')+',\n\nThank you for choosing Pier-less Foundation Services. Your Professional Foundation Assessment for '+addr+(date?', inspected on '+date+',':'')+' is complete.\n\n'+
+    (st.diff!==null?'Approximate total elevation difference across the foundation: '+st.diff.toFixed(1)+' inches.\n\n':'')+
+    'Your full written report will be delivered separately as a PDF document.\n\nPier-less Foundation Services\ninspectmyslab.com\n(281) 889-0135';
+  return {subj:'Your Professional Foundation Assessment for '+addr,body:body};
 }
 
 function doEmail(){
@@ -1202,8 +1239,7 @@ function doEmail(){
 function doText(){
   var ph=document.getElementById('fphone').value.replace(/\D/g,'');
   var e=buildEmail();
-  var short=e.body.substring(0,320)+'...\n\nFull report to follow.';
-  window.location.href='sms:'+ph+'&body='+encodeURIComponent(short);
+  window.location.href='sms:'+ph+'&body='+encodeURIComponent(e.body);
 }
 
 function doShare(){
@@ -1461,6 +1497,188 @@ document.getElementById('elevmapcard').style.display='none';
 document.getElementById('btnback').style.display='none';
 buildStress();
 buildFactors();
+
+// ── JOBS ──────────────────────────────────────────────
+// Each company's jobs come from its own source, in the same job shape. Imperial Pro gets its address here once ISN is connected.
+var COMPANIES={
+  pierless:{name:'Pier-less',api:'/api/pierless/'},
+  imperialpro:{name:'Imperial Pro',api:null}
+};
+var JOB_STATUS=[['on_the_way','On the way'],['on_site','On site'],['inspection_complete','Inspection complete'],['report_sent','Report sent']];
+var query=new URLSearchParams(location.search);
+var company=COMPANIES.hasOwnProperty(query.get('company'))?query.get('company'):'pierless';
+var job=null, jobs=[], touched=false, restoring=false;
+function $(id){return document.getElementById(id);}
+function jobMsg(t,ok){ $('jobmsg').textContent=t||''; $('jobmsg').className='jmsg'+(ok?' ok':''); $('jobmsg').style.display=t?'block':'none'; }
+function teamCode(){ try{return localStorage.getItem('rp_team_code')||'';}catch(e){return '';} }
+
+function api(path,body){
+  var opt={headers:{'X-Team-Code':encodeURIComponent(teamCode())},cache:'no-store'};
+  if(body){opt.method='POST';opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(body);}
+  return fetch(COMPANIES[company].api+path,opt).then(function(r){
+    return r.json().catch(function(){return {error:'not_set_up'};}).then(function(d){
+      if(r.ok&&!d.error) return d;
+      throw new Error(d.error||'worker');
+    });
+  });
+}
+function jobError(e){
+  var t={team_code:teamCode()?'That team code was not accepted. Check it and try again.':'Enter the team code once to connect this phone.',
+    not_set_up:'The job connection is not set up on Netlify yet.',not_found:'That job was not found.',
+    worker:'The job system did not answer. Please try again.'}[e.message]||'No connection. Check your signal and try again.';
+  $('jobcode').style.display=e.message==='team_code'?'block':'none';
+  jobMsg(t);
+}
+var afterCode=null;
+function saveCode(){
+  try{localStorage.setItem('rp_team_code',$('teamcode').value.trim());}catch(e){}
+  $('teamcode').value=''; $('jobcode').style.display='none'; jobMsg('');
+  (afterCode||showJobs)();
+}
+
+function showJobs(){
+  afterCode=showJobs; $('joblist').style.display='none'; jobMsg('Loading jobs...',true);
+  api('jobs').then(function(d){
+    jobs=d.jobs; jobMsg(jobs.length?'':'No jobs were found.'); $('joblist').style.display='block'; listJobs();
+  }).catch(jobError);
+}
+function listJobs(){
+  var q=$('jobfind').value.toLowerCase(), box=$('jobrows'); box.textContent='';
+  jobs.filter(function(j){return [j.number,j.name,j.address,j.date].join(' ').toLowerCase().indexOf(q)>-1;}).forEach(function(j){
+    var b=document.createElement('button'); b.className='jrow';
+    [['jtit',[j.number,j.name].filter(Boolean).join('  ')],['jsub',j.address||''],['jsub',[j.date,j.time,j.service].filter(Boolean).join(', ')]].forEach(function(x){
+      var d=document.createElement('div'); d.className=x[0]; d.textContent=x[1]; b.appendChild(d);
+    });
+    b.onclick=function(){openJob(j.id);};
+    box.appendChild(b);
+  });
+}
+// Opening a job loads a clean page at the same address the dashboard button uses.
+function openJob(id){
+  if(!job&&touched&&!confirm('Open this job? What you have entered here is not linked to a job and will be cleared.')) return;
+  saveDraft().catch(function(){return confirm('This phone could not save the current report. Open the other job anyway?')?null:Promise.reject('stay');})
+    .then(function(){ touched=false; location.href='?company='+company+'&job='+encodeURIComponent(id); },function(){});
+}
+
+function showJob(){
+  $('jobinfo').style.display='block'; $('jobpick').textContent='Choose a Different Job';
+  $('jobtit').textContent=[job.number,job.name].filter(Boolean).join('  ');
+  $('jobsub').textContent=[job.address,[job.date,job.time].filter(Boolean).join(' at ')].filter(Boolean).join('\n');
+  $('jobsub').style.whiteSpace='pre-line';
+  $('jobsvc').textContent=(job.services&&job.services.length?job.services:[job.service]).filter(Boolean).join(', ');
+  $('jobnotes').textContent=job.notes||'';
+  $('jobstats').textContent='';
+  JOB_STATUS.forEach(function(s){
+    var b=document.createElement('button'); b.className='jstat'+(job.jobStatus===s[0]?' sel':''); b.textContent=s[1];
+    b.onclick=function(){setStatus(s[0],s[1]);}; $('jobstats').appendChild(b);
+  });
+}
+function setStatus(code,label){
+  if(!confirm('Mark '+(job.number||'this job')+' as "'+label+'" on the '+COMPANIES[company].name+' dashboard?')) return;
+  var retry=function(){setStatus(code,label);};
+  jobMsg('Saving...',true);
+  api('status',{id:job.id,job_status:code}).then(function(d){
+    job=d.job; showJob(); jobMsg('Saved to the dashboard: '+label+'.',true);
+  }).catch(function(e){ afterCode=retry; jobError(e); });
+}
+
+// Dates are typed by hand on the invoice. One that cannot be read is kept exactly as typed.
+function readDate(t){
+  t=String(t||'').trim();
+  var m=t.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4}|\d{2})\b/), i=t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/), d=null;
+  if(i) m=[0,i[2],i[3],i[1]];
+  if(m){ var y=+m[3]<100?2000+ +m[3]:+m[3]; d=new Date(y,m[1]-1,+m[2]); if(d.getMonth()!==m[1]-1||d.getDate()!==+m[2]) d=null; }
+  return d?d.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):t;
+}
+function readTime(t){
+  t=String(t||'').trim();
+  var m=t.match(/^(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m?\.?$/i);
+  return m&&+m[1]>=1&&+m[1]<=12?+m[1]+':'+(m[2]||'00')+' '+m[3].toUpperCase()+'M':t;
+}
+function fillFromJob(){
+  var note=[], put=function(id,v){if(v) $(id).value=v;}, norm=function(n){return String(n||'').toLowerCase().replace(/[^a-z]/g,'');};
+  put('faddr',job.address); chkPVR(job.address||''); put('fclnt',job.name); put('fphone',job.phone); put('femail',job.email);
+  put('fdate',readDate(job.date)); put('ftime',readTime(job.time));
+  if(!job.date) note.push('The job has no date, so today is filled in.');
+  var w=INSPECTORS.findIndex(function(p){return norm(p.name)===norm(job.inspector);});
+  if(w>-1){ $('finsp').value=w; pickI(w); } else note.push(job.inspector?job.inspector+' is not on the inspector list. Please choose one.':'No inspector is on this job. Please choose one.');
+  if(job.serviceType==='levelb') pickT(0,'Level B',true);
+  else if(job.serviceType==='commercial') pickT(5,'Commercial Evaluation',true);
+  else note.push(job.serviceType==='sewer'?'This is a sewer scope job, and R Point has no sewer report. Choose an inspection type only if a foundation report is needed.':'Please choose the inspection type.');
+  jobMsg(note.join(' '));
+}
+
+// ── SAVED REPORTS ─────────────────────────────────────
+// A report linked to a job is saved on this phone as it is filled in, photos included, so opening the job again continues it.
+function draftDb(mode,run){
+  return new Promise(function(ok,no){
+    var o=indexedDB.open('rpoint',1);
+    o.onupgradeneeded=function(){o.result.createObjectStore('drafts');};
+    o.onerror=function(){no(o.error);};
+    o.onsuccess=function(){
+      var t=o.result.transaction('drafts',mode), q=run(t.objectStore('drafts'));
+      t.oncomplete=function(){o.result.close();ok(q.result);}; t.onerror=t.onabort=function(){o.result.close();no(t.error);};
+    };
+  });
+}
+function draftKey(id){return company+':'+id;}
+function saveDraft(){
+  if(!job||!touched||restoring) return Promise.resolve();
+  var f={}; document.querySelectorAll('input[id],select[id],textarea[id]').forEach(function(e){ if(e.type!=='file'&&e.type!=='checkbox'&&!e.hasAttribute('data-nosave')) f[e.id]=e.value; });
+  var d={fields:f,st:st,sdata:sdata,fdata:fdata,signs:signs,photos:fileData,names:[$('fncov').textContent,$('fnelev').textContent],opinion:opinionText,approved:opinionApproved,step:S};
+  return draftDb('readwrite',function(s){return s.put(d,draftKey(job.id));});
+}
+var saveTimer=null, saveWarned=false;
+function changed(e){
+  if(restoring||(e.target.closest&&e.target.closest('#jobcard'))) return;
+  if(e.type==='click'&&!e.target.closest('.screen,.botnav')) return;
+  touched=true; clearTimeout(saveTimer);
+  saveTimer=setTimeout(function(){ saveDraft().catch(function(){ if(!saveWarned){saveWarned=true;alert('This phone could not save the report. Keep this page open until the report is finished.');} }); },400);
+}
+['input','change','click'].forEach(function(n){document.addEventListener(n,changed);});
+document.addEventListener('visibilitychange',function(){ if(document.hidden) saveDraft().catch(function(){}); });
+
+function restoreDraft(d){
+  restoring=true;
+  try{
+    var o=d.st;
+    if(o.pr) pickPR(o.pr);
+    Object.keys(d.fields).forEach(function(id){ if($(id)) $(id).value=d.fields[id]; });
+    if(o.insp!==null) pickI(o.insp);
+    if(o.type!==null) pickT(o.type,o.tlabel,o.needsElev);
+    ['hi','lo'].forEach(function(k){ if(signs[k]!==d.signs[k]) togSign(k); });
+    calcDiff(); calcTol(); if(o.tier!==null) pickTier(o.tier);
+    SIDS.forEach(function(id){ var x=d.sdata[id]; if(x){ if(x.sev) setSev(id,x.sev); sdata[id].loc=x.loc; } });
+    FACTORS.forEach(function(f){ var x=d.fdata[f.id]; if(x){ if(x.on) togFactor(f.id); if(x.cls) setClass(f.id,x.cls); } });
+    (o.prev||[]).forEach(togPR_item);
+    if(o.fu) pickFU(o.fu);
+    if(o.det) pickDet(o.det);
+    if(o.detloc) pickDetLoc(o.detloc);
+    if(o.verdict!==null) pickV(o.verdict);
+    [['cov','uzcov','fncov'],['elev','uzelev','fnelev']].forEach(function(x,i){ if(d.photos[x[0]]){ fileData[x[0]]=d.photos[x[0]]; $(x[1]).classList.add('filled'); $(x[2]).textContent=d.names[i]; } });
+    if(d.fields.opinionta||d.approved){
+      $('opinionbox').style.display='block'; $('opspinner').style.display='none'; $('opinionta').style.display='block';
+      opinionText=d.opinion;
+      if(d.approved){ opinionApproved=true; $('approvedbadge').style.display='block'; $('approvebtn').style.display='none'; $('opstatus').textContent='Opinion approved'; }
+      else { $('approvebtn').style.display='block'; $('opstatus').textContent='Edit as needed, then approve'; }
+    }
+    go(d.step||0);
+  } finally { restoring=false; }
+}
+
+function loadJob(id){
+  afterCode=function(){loadJob(id);}; jobMsg('Opening the job...',true);
+  api('job?id='+encodeURIComponent(id)).then(function(d){
+    return draftDb('readonly',function(s){return s.get(draftKey(id));}).catch(function(){return null;}).then(function(draft){
+      job=d.job; showJob(); jobMsg('');
+      if(draft){ restoreDraft(draft); touched=true; jobMsg('Your saved report for this job is open.',true); }
+      else fillFromJob();
+    });
+  }).catch(jobError);
+}
+$('joblbl').textContent=COMPANIES[company].name+' Job';
+if(!COMPANIES[company].api){ $('jobpick').style.display='none'; jobMsg(COMPANIES[company].name+' jobs are not connected yet. This report still uses Pier-less branding.'); }
+else if(query.get('job')) loadJob(query.get('job'));
 </script>
 </body>
 </html>
