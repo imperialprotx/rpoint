@@ -248,7 +248,7 @@ textarea{resize:none;line-height:1.6}
     <div class="rbadge">R</div>
     <div class="brand-words">
       <div class="bname">R Point</div>
-      <div class="bby">by Pier-less</div>
+      <div class="bby" id="bby">by Pier-less</div>
     </div>
   </div>
   <div class="ichip" id="ichip">Select inspector</div>
@@ -274,14 +274,15 @@ textarea{resize:none;line-height:1.6}
   </div>
   <div id="jobhome0">
   <div class="card" id="jobcard">
+    <div class="field" style="margin-bottom:14px"><label class="flbl" for="fco">Company</label><select id="fco" data-nosave onchange="switchCompany(this.value)"></select></div>
     <span class="flbl" id="joblbl">Pier-less Job</span>
     <div id="jobinfo" style="display:none">
       <div class="jtit" id="jobtit"></div>
       <div class="jsub" id="jobsub"></div>
       <div class="jsub" id="jobsvc"></div>
       <div class="jsub" id="jobnotes" style="white-space:pre-line"></div>
-      <div class="flbl" style="margin:14px 0 8px">Job progress on the dashboard</div>
-      <div class="jstats" id="jobstats"></div>
+      <div id="jobprog"><div class="flbl" style="margin:14px 0 8px">Job progress on the dashboard</div>
+      <div class="jstats" id="jobstats"></div></div>
     </div>
     <div class="jmsg" id="jobmsg" style="display:none"></div>
     <div id="jobcode" style="display:none;margin-top:12px">
@@ -603,7 +604,7 @@ textarea{resize:none;line-height:1.6}
     <button class="dlvbtn" onclick="doText()"><div class="dlvico" style="background:var(--grnbg)">&#128172;</div><div><div class="dlvtit">Text Report</div><div class="dlvsub" id="texttolbl">Opens messages app</div></div></button>
     <button class="dlvbtn" onclick="doShare()" style="margin-bottom:0"><div class="dlvico" style="background:var(--ambbg)">&#128228;</div><div><div class="dlvtit">Share / More Options</div><div class="dlvsub">AirDrop, WhatsApp, copy &amp; more</div></div></button>
   </div>
-  <div style="text-align:center;padding:0 16px 20px;font-size:12px;color:var(--g400);line-height:1.6">R Point by Pier-less Foundation Services<br>inspectmyslab.com -- Independent -- Veteran-Owned</div>
+  <div style="text-align:center;padding:0 16px 20px;font-size:12px;color:var(--g400);line-height:1.6"><span id="cofoot">R Point by Pier-less Foundation Services<br>inspectmyslab.com -- Independent -- Veteran-Owned</span></div>
 </div>
 
 </div>
@@ -688,7 +689,7 @@ function go(n){
   bn.style.display=n===6?'none':'block';
   bn.textContent=n===5?'Review Report':'Continue';
   if(n===6) fillReview();
-  if(n===0||n===6) document.getElementById('jobhome'+n).appendChild(document.getElementById('jobcard'));
+  if(n===0||n===6) document.getElementById('jobhome'+n).prepend(document.getElementById('jobcard'));
   document.querySelector('.scroll').scrollTop=0;
 }
 
@@ -1047,7 +1048,14 @@ function manualOpinion(){
   opinionApproved=false;
 }
 
+// The report, the messages and the AI draft are written for Pier-less, so they stay off for a company without its own.
+function noReport(){
+  if(COMPANIES[company].report) return false;
+  alert('The '+COMPANIES[company].name+' report is not in R Point yet. What you enter is saved on this phone.');
+  return true;
+}
 function draftOpinion(){
+  if(noReport()) return;
   if(st.verdict===null){alert('Please select a performance verdict first.');return;}
   var box=document.getElementById('opinionbox');
   var ta=document.getElementById('opinionta');
@@ -1178,7 +1186,7 @@ function approveOpinion(){
 
 function fillReview(){
   document.getElementById('rvinsp').textContent=st.iname||'--';
-  document.getElementById('rvinspsub').textContent=st.iname?licText('','TREC #',' -- ')+'Foundation Specialist -- Pier-less Foundation Services':'Select inspector in Step 1';
+  document.getElementById('rvinspsub').textContent=st.iname?licText('','TREC #',' -- ')+'Foundation Specialist -- '+COMPANIES[company].full:'Select inspector in Step 1';
   var addr=document.getElementById('faddr').value;
   var clnt=document.getElementById('fclnt').value;
   var ph=document.getElementById('fphone').value;
@@ -1231,18 +1239,21 @@ function buildEmail(){
 }
 
 function doEmail(){
+  if(noReport()) return;
   var em=document.getElementById('femail').value;
   var e=buildEmail();
   window.location.href='mailto:'+encodeURIComponent(em)+'?subject='+encodeURIComponent(e.subj)+'&body='+encodeURIComponent(e.body);
 }
 
 function doText(){
+  if(noReport()) return;
   var ph=document.getElementById('fphone').value.replace(/\D/g,'');
   var e=buildEmail();
   window.location.href='sms:'+ph+'&body='+encodeURIComponent(e.body);
 }
 
 function doShare(){
+  if(noReport()) return;
   var e=buildEmail();
   if(navigator.share){
     navigator.share({title:e.subj,text:e.body}).catch(function(){});
@@ -1252,6 +1263,7 @@ function doShare(){
 }
 
 function doGen(){
+  if(noReport()) return;
   if(!opinionApproved){
     alert('Please draft and approve the AI performance opinion in Step 6 before generating the report.');
     go(5);
@@ -1499,10 +1511,11 @@ buildStress();
 buildFactors();
 
 // ── JOBS ──────────────────────────────────────────────
-// Each company's jobs come from its own source, in the same job shape. Imperial Pro gets its address here once ISN is connected.
+// Each company's jobs come from its own source, in the same job shape: Pier-less from Stripe, Imperial Pro from the calendar ISN fills.
+// progress: the company has a dashboard to update. report: its own report is built into R Point.
 var COMPANIES={
-  pierless:{name:'Pier-less',api:'/api/pierless/'},
-  imperialpro:{name:'Imperial Pro',api:null}
+  pierless:{name:'Pier-less',full:'Pier-less Foundation Services',api:'/api/pierless/',progress:true,report:true},
+  imperialpro:{name:'Imperial Pro',full:'Imperial Pro Inspection',api:'/api/imperialpro/',progress:false,report:false}
 };
 var JOB_STATUS=[['on_the_way','On the way'],['on_site','On site'],['inspection_complete','Inspection complete'],['report_sent','Report sent']];
 var query=new URLSearchParams(location.search);
@@ -1553,11 +1566,15 @@ function listJobs(){
     box.appendChild(b);
   });
 }
+function switchCompany(c){
+  leave('?company='+c); $('fco').value=company;
+}
 // Opening a job loads a clean page at the same address the dashboard button uses.
-function openJob(id){
-  if(!job&&touched&&!confirm('Open this job? What you have entered here is not linked to a job and will be cleared.')) return;
-  saveDraft().catch(function(){return confirm('This phone could not save the current report. Open the other job anyway?')?null:Promise.reject('stay');})
-    .then(function(){ touched=false; location.href='?company='+company+'&job='+encodeURIComponent(id); },function(){});
+function openJob(id){ leave('?company='+company+'&job='+encodeURIComponent(id)); }
+function leave(to){
+  if(!job&&touched&&!confirm('Leave this report? What you have entered here is not linked to a job and will be cleared.')) return;
+  saveDraft().catch(function(){return confirm('This phone could not save the current report. Leave it anyway?')?null:Promise.reject('stay');})
+    .then(function(){ touched=false; location.href=to; },function(){});
 }
 
 function showJob(){
@@ -1567,6 +1584,7 @@ function showJob(){
   $('jobsub').style.whiteSpace='pre-line';
   $('jobsvc').textContent=(job.services&&job.services.length?job.services:[job.service]).filter(Boolean).join(', ');
   $('jobnotes').textContent=job.notes||'';
+  $('jobprog').style.display=COMPANIES[company].progress?'block':'none';
   $('jobstats').textContent='';
   JOB_STATUS.forEach(function(s){
     var b=document.createElement('button'); b.className='jstat'+(job.jobStatus===s[0]?' sel':''); b.textContent=s[1];
@@ -1603,7 +1621,7 @@ function fillFromJob(){
   put('fdate',readDate(job.date)); put('ftime',readTime(job.time));
   if(!job.date) note.push('The job has no date, so today is filled in.');
   var w=INSPECTORS.findIndex(function(p){return norm(p.name)===norm(job.inspector);});
-  if(w>-1){ $('finsp').value=w; pickI(w); } else note.push(job.inspector?job.inspector+' is not on the inspector list. Please choose one.':'No inspector is on this job. Please choose one.');
+  if(w>-1){ $('finsp').value=w; pickI(w); } else note.push(company==='imperialpro'?'Please choose the inspector.':job.inspector?job.inspector+' is not on the inspector list. Please choose one.':'No inspector is on this job. Please choose one.');
   if(job.serviceType==='levelb') pickT(0,'Level B',true);
   else if(job.serviceType==='commercial') pickT(5,'Commercial Evaluation',true);
   else note.push(job.serviceType==='sewer'?'This is a sewer scope job, and R Point has no sewer report. Choose an inspection type only if a foundation report is needed.':'Please choose the inspection type.');
@@ -1623,12 +1641,16 @@ function draftDb(mode,run){
     };
   });
 }
+var draftId=null;
 function draftKey(id){return company+':'+id;}
+function findDraft(ids){
+  return ids.reduce(function(p,id){ return p.then(function(f){ return f||draftDb('readonly',function(s){return s.get(draftKey(id));}).then(function(d){return d?{id:id,d:d}:null;}); }); },Promise.resolve(null));
+}
 function saveDraft(){
   if(!job||!touched||restoring) return Promise.resolve();
   var f={}; document.querySelectorAll('input[id],select[id],textarea[id]').forEach(function(e){ if(e.type!=='file'&&e.type!=='checkbox'&&!e.hasAttribute('data-nosave')) f[e.id]=e.value; });
   var d={fields:f,st:st,sdata:sdata,fdata:fdata,signs:signs,photos:fileData,names:[$('fncov').textContent,$('fnelev').textContent],opinion:opinionText,approved:opinionApproved,step:S};
-  return draftDb('readwrite',function(s){return s.put(d,draftKey(job.id));});
+  return draftDb('readwrite',function(s){return s.put(d,draftKey(draftId));});
 }
 var saveTimer=null, saveWarned=false;
 function changed(e){
@@ -1671,16 +1693,18 @@ function restoreDraft(d){
 function loadJob(id){
   afterCode=function(){loadJob(id);}; jobMsg('Opening the job...',true);
   api('job?id='+encodeURIComponent(id)).then(function(d){
-    return draftDb('readonly',function(s){return s.get(draftKey(id));}).catch(function(){return null;}).then(function(draft){
-      job=d.job; showJob(); jobMsg('');
+    return findDraft(d.job.ids||[d.job.id]).catch(function(){return null;}).then(function(found){
+      var draft=found&&found.d; job=d.job; draftId=found?found.id:job.id; showJob(); jobMsg('');
       if(draft){ restoreDraft(draft); touched=true; jobMsg('Your saved report for this job is open.',true); }
       else fillFromJob();
     });
   }).catch(jobError);
 }
+Object.keys(COMPANIES).forEach(function(c){ $('fco').add(new Option(COMPANIES[c].name,c)); });
+$('fco').value=company;
 $('joblbl').textContent=COMPANIES[company].name+' Job';
-if(!COMPANIES[company].api){ $('jobpick').style.display='none'; jobMsg(COMPANIES[company].name+' jobs are not connected yet. This report still uses Pier-less branding.'); }
-else if(query.get('job')) loadJob(query.get('job'));
+if(company!=='pierless'){ $('bby').textContent='by '+COMPANIES[company].name; $('cofoot').textContent='R Point by '+COMPANIES[company].full; }
+if(query.get('job')) loadJob(query.get('job'));
 </script>
 </body>
 </html>

@@ -1,26 +1,17 @@
 // R Point's private link to Pier-less jobs. The browser calls this function, and this function calls the pierless-pay worker.
-// Netlify environment variables, set in the Netlify dashboard and never written in code:
-//   RPOINT_TOKEN       the worker's token
-//   RPOINT_TEAM_CODE   a code the inspectors type once on each phone, 12 characters or more
-// Without the team code, anyone who found this address could read client names, phones and addresses, so it is always required.
-import { createHash, timingSafeEqual } from 'node:crypto';
+//   RPOINT_TOKEN   a Netlify environment variable: the worker's token, never written in code.
+import { env, reply, only, refuse, LIST } from '../lib/guard.mjs';
 
 const WORKER = 'https://pierless-pay.pierlessfoundation.workers.dev/api/rpoint/';
 const STATUSES = ['scheduled', 'on_the_way', 'on_site', 'inspection_complete', 'report_sent'];
-const LIST = ['id', 'company', 'number', 'name', 'address', 'date', 'time', 'inspector', 'service', 'jobStatus'];
 const FULL = [...LIST, 'first', 'email', 'phone', 'serviceType', 'services', 'notes', 'statusLabel', 'inspectionCompletedAt', 'reportSentAt', 'reportId', 'reportUrl'];
 
-const env = (k) => (process.env[k] || '').trim();
-const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
-const only = (job, keys) => Object.fromEntries(keys.filter((k) => job?.[k] !== undefined).map((k) => [k, job[k]]));
-const hash = (s) => createHash('sha256').update(s).digest();
 const goodId = (id) => typeof id === 'string' && /^in_[A-Za-z0-9_]{1,80}$/.test(id);
 const goodUrl = (u) => { try { return new URL(u).protocol === 'https:' && u.length <= 450; } catch { return false; } };
 
 export default async (req) => {
-  const token = env('RPOINT_TOKEN'), code = env('RPOINT_TEAM_CODE');
-  if (!token || code.length < 12) return reply(503, { error: 'not_set_up' });
-  if (!timingSafeEqual(hash(req.headers.get('x-team-code') || ''), hash(encodeURIComponent(code)))) return reply(401, { error: 'team_code' });
+  const no = refuse(req, 'RPOINT_TOKEN'), token = env('RPOINT_TOKEN');
+  if (no) return no;
 
   const url = new URL(req.url), action = url.pathname.split('/').pop();
   let path, init = {};
