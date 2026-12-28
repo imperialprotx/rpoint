@@ -479,6 +479,15 @@ textarea{resize:none;line-height:1.6}
   <div class="rvblock" style="border-bottom:none"><div class="rvlbl">PVR Zone</div><div class="rvval" id="rvpvr">--</div></div>
   <button class="genbtn" onclick="doGen()">Generate Report</button>
   <div style="margin:0 16px 16px">
+    <div class="flbl" style="margin-bottom:10px">Export One Part</div>
+    <div class="cks" id="partbtns">
+      <button type="button" class="ckc" id="partsurvey" onclick="doPart('survey')">Survey only</button>
+      <button type="button" class="ckc" onclick="doPart('opinion')">Opinion only</button>
+      <button type="button" class="ckc" id="partphotos" onclick="doPart('photos')">Photos only</button>
+      <button type="button" class="ckc" id="partcopy" onclick="copyPart(this)">Copy opinion text</button>
+    </div>
+  </div>
+  <div style="margin:0 16px 16px">
     <div class="flbl" style="margin-bottom:10px">Deliver Report</div>
     <button class="dlvbtn" onclick="doEmail()"><div class="dlvico" style="background:#e8f2fd">&#128231;</div><div><div class="dlvtit">Email Report</div><div class="dlvsub" id="emailtolbl">Opens mail app with report summary</div></div></button>
     <button class="dlvbtn" onclick="doText()"><div class="dlvico" style="background:var(--grnbg)">&#128172;</div><div><div class="dlvtit">Text Report</div><div class="dlvsub" id="texttolbl">Opens messages app</div></div></button>
@@ -908,6 +917,9 @@ function fillReview(){
   document.getElementById('rvpvr').textContent=document.getElementById('fpvr').value||'--';
   if(em) document.getElementById('emailtolbl').textContent='To: '+em;
   if(ph) document.getElementById('texttolbl').textContent='To: '+ph;
+  document.getElementById('partsurvey').style.display=st.needsElev?'':'none';
+  document.getElementById('partphotos').style.display=fileData.pics.length?'':'none';
+  document.getElementById('partcopy').textContent=ck.kind==='TREC'?'Copy TREC foundation text':'Copy opinion text';
   var m=missing(), ok=opinionApproved;
   document.getElementById('rvbanner').style.background=ok?'#f0faf3':'var(--g100)';
   document.getElementById('vbdot').style.background=ok?'#4a9e6f':'var(--g400)';
@@ -949,17 +961,34 @@ function doShare(){
   }
 }
 
-function doGen(){
+function approved(){
+  syncOpinion(); if(opinionApproved) return true;
+  alert('Please read and approve the opinion in Step 6 first.'); go(5); return false;
+}
+function doGen(){ if(!noReport()&&approved()) openReport(); }
+// One part of the report as its own sheets, without the cover.
+function doPart(part){
   if(noReport()) return;
-  syncOpinion();
-  if(!opinionApproved){
-    alert('Please read and approve the opinion in Step 6 before generating the report.');
-    go(5);
-    return;
-  }
+  var r=levels();
+  if(part==='survey'&&(!r||r.bad||!ck.hw||!ck.lw)){ alert('The survey needs both readings, with the right plus and minus signs, and where each one is.'); go(2); return; }
+  if(part==='opinion'&&!approved()) return;
+  openReport(part);
+}
+// A TREC form has its own line for the foundation type, so the copied text follows the form.
+function partText(){
+  var f=document.getElementById('ffound').value.trim();
+  return ck.kind==='TREC'?(f?'Type of Foundation(s): '+f+'\n':'')+'Comments:\n'+opinionText:opinionText;
+}
+function copyPart(b){
+  if(!approved()) return;
+  var t=partText(), name=b.textContent, done=function(x){ b.textContent=x; setTimeout(function(){fillReview();},2500); };
+  var no=function(){ done('Could not copy. Use Copy in Step 6'); };
+  if(navigator.clipboard) navigator.clipboard.writeText(t).then(function(){done('Copied');},no); else no();
+}
+function openReport(part){
   var rw=window.open('','_blank');
   if(!rw){alert('Please allow popups for this site to generate the report.');return;}
-  rw.document.write(buildReport());
+  rw.document.write(buildReport(part));
   rw.document.close();
 }
 
@@ -979,7 +1008,7 @@ var REPORT_CSS='@page{size:letter;margin:0}*{box-sizing:border-box;margin:0;padd
 '.box{border:1.3px solid var(--navy);padding:.14in .17in;margin-top:.16in}.box b{color:var(--navy);display:block;margin-bottom:.04in;font-size:calc(10.6pt*var(--k))}.box p{font-size:calc(9.8pt*var(--k))}.two{display:grid;grid-template-columns:1fr 1fr;gap:.16in;margin-top:.16in}.two .box{margin:0}'+
 '.sg{display:flex;border:1.3px solid var(--navy);margin-top:.2in}.sg>div{flex:1;padding:.08in .13in;border-left:.7px solid var(--navy);font-size:9.6pt}.sg>div:first-child{border:0;flex:1.5}.sg b{display:block;color:var(--navy);margin-top:.03in}.sg .nm{font-family:var(--s);font-size:15pt;font-weight:400}'+
 '.pr{display:grid;grid-template-columns:1fr 1fr;gap:.18in;margin-bottom:.12in}figure img{display:block;width:100%;height:2.35in;object-fit:contain;background:#EEF2F7;border:1px solid var(--navy)}figcaption{font-size:9pt;line-height:1.35;padding-top:.04in}figcaption b{color:var(--navy)}'+
-'.sv{display:block;margin:0 auto;max-width:100%;max-height:8.35in}.sv.up{max-height:5.6in;border:1px solid var(--navy)}.fr{font-size:8.6pt;color:#5B6673;margin-top:.1in}'+
+'.sv{display:block;margin:0 auto;max-width:100%;max-height:8.35in}.pt .sv{max-height:6.95in}.sv.up{max-height:5.6in;border:1px solid var(--navy)}.pt .sv.up{max-height:4.4in}.fr{font-size:8.6pt;color:#5B6673;margin-top:.1in}'+
 '.cover{background:var(--navy);color:#fff}.cover>svg{position:absolute;left:0;top:0;width:100%;height:100%;opacity:.3}.cover .bd{border:1.2px solid #7F9DBD}.cover .ct{bottom:.95in}.cover .hd{display:flex;justify-content:space-between;align-items:flex-start}.ti{font-family:var(--d);font-size:56pt;line-height:.9}.ti i{font-style:normal;color:var(--hot)}.cover .hd img{height:1.5in;filter:brightness(0) invert(1)}'+
 '.ad{font-family:var(--s);font-size:17pt;line-height:1.3;margin-top:.17in;padding-top:.15in;border-top:2.2px solid var(--hot)}.ph{display:block;width:100%;height:4in;object-fit:cover;border:1.2px solid #C9D8EA;margin-top:.17in}.cover .cv{display:grid;grid-template-columns:1fr 1fr;gap:.35in;margin-top:.22in}.cover h3{color:var(--hot);border-color:#7F9DBD;margin-top:0;font-size:10pt}.cover table{border:0}.cover td{border-left:0;border-bottom:.6px solid #4F719A;font-size:9pt;padding:.05in .06in .05in 0}.cover .ct td:first-child{color:#C9D8EA;width:1.15in}.cover .ct .ix td:first-child{width:.45in}'+
 '.ft{position:absolute;left:.55in;right:.55in;bottom:.46in;border-top:.8px solid #7F9DBD;padding-top:.09in;display:flex;justify-content:space-between;align-items:baseline;font-size:8.4pt;color:#C9D8EA}.ft b{font-family:var(--d);font-weight:400;font-size:15pt;color:#fff}';
@@ -1011,12 +1040,12 @@ function reportLayout(){
     }
   });
   var pages=all('.pg'), ix='';
-  pages.forEach(function(p,i){ if(!i) return; p.querySelector('.sn').textContent=i+1; p.querySelector('.of').textContent='of '+pages.length; if(!p.dataset.more) ix+='<tr><td>'+(i+1)+'</td><td>'+p.querySelector('.tt').innerHTML+'</td></tr>'; });
+  pages.forEach(function(p,i){ if(p.classList.contains('cover')) return; p.querySelector('.sn').textContent=i+1; p.querySelector('.of').textContent='of '+pages.length; if(!p.dataset.more) ix+='<tr><td>'+(i+1)+'</td><td>'+p.querySelector('.tt').innerHTML+'</td></tr>'; });
   var t=document.querySelector('.ix'); if(t) t.innerHTML=ix;
   document.documentElement.dataset.ready='1';
 }
 
-function buildReport(){
+function buildReport(part){
   var C=COMPANIES[company], v=function(id){return esc(document.getElementById(id).value.trim());}, r=levels(), kind=ck.kind;
   var logo=((document.getElementById('drawtool').textContent.match(/const LOGO=(\{.*?\})/)||[])[1]); logo=logo?JSON.parse(logo)[company]:'';
   var isImg=function(d){return /^data:image\//.test(d||'');}, addr=v('faddr')||'Address not recorded', date=v('fdate'), lic=licText('',C.license,'');
@@ -1069,13 +1098,20 @@ function buildReport(){
   if(kind==='Homeowner'||kind==='Commercial') S.push(['Considerations','<p>The following practices are generally recommended for foundations in the expansive clay soils common to the Greater Houston area.</p><div class="two">'+C.care.map(function(x){return '<div class="box"><b>'+x[0]+'</b><p>'+x[1]+'</p></div>';}).join('')+'</div>']);
   S.push(['Scope, Limitations and Liability',C.scope.map(function(p){return '<p>'+p+'</p>';}).join('')+'<div class="box"><b>About '+esc(C.full)+'</b><p>'+C.about+'</p></div>']);
 
+  if(part){
+    var who='<div class="sg" style="margin:0 0 .16in"><div><span class="l">Client</span><b>'+(v('fclnt')||'&nbsp;')+'</b></div><div><span class="l">Inspector</span><b>'+esc(st.iname)+'</b></div><div><span class="l">Date of inspection</span><b>'+date+'</b></div></div>';
+    S=S.filter(function(s){return s[0]==={survey:'Elevation Survey',opinion:'Observations and Professional Opinion',photos:'Photographs'}[part];});
+    if(part!=='opinion') S[0][1]=who+S[0][1];
+    if(part!=='photos') S[0][1]+='<p class="fr">'+C.scope[part==='survey'?2:0]+'</p>';
+  }
   var info=[['Client',v('fclnt')],['Date',date],['Inspection',esc(st.tlabel)],['Year built',v('fyear')],['Square footage',v('fsqft')],['Stories',v('fstories').replace(/ Story$/,'')],['Foundation',v('ffound')],['Estimated PVR',v('fpvr')]].filter(function(x){return x[1];});
   var wm='<svg viewBox="0 0 800 1035" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#5F86B3" stroke-width="1">'+topoLines()+'</svg>';
   var foot=function(t){return '<div class="tb"><div><img src="'+logo+'" alt=""></div><div><b>'+esc(C.legal)+'</b><br>Fort Bend and Greater Houston<br>'+C.site+'</div><div><span class="l">Project</span><br><b>'+addr+'</b></div><div><span class="l">Sheet title</span><span class="tt">'+t+'</span></div><div class="c"><span class="l">Sheet</span><span class="sn"></span><span class="l of"></span></div></div>';};
-  return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=836"><title>Foundation Inspection Report, '+addr+'</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;600;700&family=Playfair+Display&display=swap"><style>'+REPORT_CSS+'</style></head><body>'+
-    '<section class="pg cover">'+wm+'<div class="bd"></div><div class="ct"><div class="hd"><div class="ti">Foundation<br>Inspection <i>Report</i></div><img src="'+logo+'" alt="'+esc(C.full)+'"></div><div class="ad">'+addr+'</div>'+(isImg(fileData.cov)?'<img class="ph" src="'+fileData.cov+'">':'')+
-      '<div class="cv"><div><h3>Project data</h3><table>'+info.map(function(x){return '<tr><td>'+x[0]+'</td><td>'+x[1]+'</td></tr>';}).join('')+'</table></div><div><h3>Sheet index</h3><table class="ix"></table></div></div></div><div class="ft"><b>'+C.tagline+'</b><span>'+esc(C.legal)+'</span><span>'+C.site+'</span></div></section>'+
-    S.map(function(s,i){return '<section class="pg"><div class="bd"></div><div class="ct"><h1><span class="q">'+(i+1)+'.0</span>'+s[0]+'</h1>'+s[1]+'</div>'+foot(s[0])+'</section>';}).join('')+
+  var title={survey:'Elevation Survey',opinion:'Foundation Opinion',photos:'Photographs'}[part]||'Foundation Inspection Report';
+  return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=836"><title>'+title+', '+addr+'</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;600;700&family=Playfair+Display&display=swap"><style>'+REPORT_CSS+'</style></head><body'+(part?' class="pt"':'')+'>'+
+    (part?'':'<section class="pg cover">'+wm+'<div class="bd"></div><div class="ct"><div class="hd"><div class="ti">Foundation<br>Inspection <i>Report</i></div><img src="'+logo+'" alt="'+esc(C.full)+'"></div><div class="ad">'+addr+'</div>'+(isImg(fileData.cov)?'<img class="ph" src="'+fileData.cov+'">':'')+
+      '<div class="cv"><div><h3>Project data</h3><table>'+info.map(function(x){return '<tr><td>'+x[0]+'</td><td>'+x[1]+'</td></tr>';}).join('')+'</table></div><div><h3>Sheet index</h3><table class="ix"></table></div></div></div><div class="ft"><b>'+C.tagline+'</b><span>'+esc(C.legal)+'</span><span>'+C.site+'</span></div></section>')+
+    S.map(function(s,i){return '<section class="pg"><div class="bd"></div><div class="ct"><h1>'+(part?'':'<span class="q">'+(i+1)+'.0</span>')+s[0]+'</h1>'+s[1]+'</div>'+foot(s[0])+'</section>';}).join('')+
     '<script>'+reportLayout+'var w=[].slice.call(document.images).map(function(i){return i.decode().catch(function(){});});["Bebas Neue","DM Sans","Playfair Display"].forEach(function(f){w.push(document.fonts.load("16px \\""+f+"\\"").catch(function(){}));});Promise.race([Promise.all(w),new Promise(function(r){setTimeout(r,4000);})]).then(reportLayout);<'+'/script></body></html>';
 }
 // Cover background: contour lines of a made up surface, not of the property.
