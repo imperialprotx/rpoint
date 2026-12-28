@@ -304,6 +304,8 @@ textarea{resize:none;line-height:1.6}
       <button class="jbtn" onclick="saveCode()">Connect</button>
     </div>
     <button class="jbtn" id="jobpick" onclick="showJobs()">Choose a Job</button>
+    <button class="jbtn" id="jobnone" onclick="leave('?company='+company)" style="display:none;margin-top:8px">Report Without a Job</button>
+    <button class="jbtn" id="jobnew" onclick="startNew()" style="display:none;margin-top:8px">Start a New Report</button>
     <div id="joblist" style="display:none;margin-top:12px">
       <input type="search" id="jobfind" data-nosave placeholder="Search name, address or number" oninput="listJobs()">
       <div id="jobrows"></div>
@@ -1181,10 +1183,10 @@ function api(path,body){
 }
 function jobError(e){
   var t={team_code:teamCode()?'That team code was not accepted. Check it and try again.':'Enter the team code once to connect this phone.',
-    not_set_up:'The job connection is not set up on Netlify yet.',not_found:'That job was not found.',
+    not_set_up:'The job connection is not set up yet.',not_found:'That job was not found.',
     worker:'The job system did not answer. Please try again.'}[e.message]||'No connection. Check your signal and try again.';
   $('jobcode').style.display=e.message==='team_code'?'block':'none';
-  jobMsg(t);
+  jobMsg(t+(query.get('job')&&draftId===null?' Until the job opens, nothing typed here is saved.':''));
 }
 var afterCode=null;
 function saveCode(){
@@ -1214,14 +1216,18 @@ function switchCompany(c){
   leave('?company='+c); $('fco').value=company;
 }
 // Opening a job loads a clean page at the same address the dashboard button uses.
-function openJob(id){ leave('?company='+company+'&job='+encodeURIComponent(id)); }
+function openJob(id){
+  if(draftId===''&&touched&&!confirm('The report you started is not linked to this job. It stays saved on this phone under Report Without a Job. Open the job?')) return;
+  leave('?company='+company+'&job='+encodeURIComponent(id));
+}
 function leave(to){
-  if(!job&&touched&&!confirm('Leave this report? What you have entered here is not linked to a job and will be cleared.')) return;
+  if(draftId===null&&touched&&!confirm('Leave this report? What you have entered here is not saved and will be cleared.')) return;
   saveDraft().catch(function(){return confirm('This phone could not save the current report. Leave it anyway?')?null:Promise.reject('stay');})
     .then(function(){ touched=false; location.href=to; },function(){});
 }
 
 function showJob(){
+  $('jobnone').style.display='block';
   $('jobinfo').style.display='block'; $('jobpick').textContent='Choose a Different Job';
   $('jobtit').textContent=[job.number,job.name].filter(Boolean).join('  ');
   $('jobsub').textContent=[job.address,[job.date,job.time].filter(Boolean).join(' at ')].filter(Boolean).join('\n');
@@ -1273,7 +1279,8 @@ function fillFromJob(){
 }
 
 // ── SAVED REPORTS ─────────────────────────────────────
-// A report linked to a job is saved on this phone as it is filled in, photos included, so opening the job again continues it.
+// A report is saved on this phone as it is filled in, photos included, so opening the job again continues it.
+// Each company also keeps one report that has no job. draftId is '' for that one, and null while nothing can be saved yet.
 function draftDb(mode,run){
   return new Promise(function(ok,no){
     var o=indexedDB.open('rpoint',1);
@@ -1291,7 +1298,7 @@ function findDraft(ids){
   return ids.reduce(function(p,id){ return p.then(function(f){ return f||draftDb('readonly',function(s){return s.get(draftKey(id));}).then(function(d){return d?{id:id,d:d}:null;}); }); },Promise.resolve(null));
 }
 function saveDraft(){
-  if(!job||!touched||restoring) return Promise.resolve();
+  if(draftId===null||!touched||restoring) return Promise.resolve();
   var f={}; document.querySelectorAll('input[id],select[id],textarea[id]').forEach(function(e){ if(e.type!=='file'&&e.type!=='checkbox'&&!e.hasAttribute('data-nosave')) f[e.id]=e.value; });
   var d={fields:f,st:st,ck:ck,signs:signs,photos:fileData,names:[$('fncov').textContent,$('fnelev').textContent],opinion:opinionText,approved:opinionApproved,step:S,drawing:drawing};
   return draftDb('readwrite',function(s){return s.put(d,draftKey(draftId));});
@@ -1300,7 +1307,7 @@ var saveTimer=null, saveWarned=false;
 function changed(e){
   if(restoring||(e.target.closest&&e.target.closest('#jobcard'))) return;
   if(e.type==='click'&&!e.target.closest('.screen,.botnav')) return;
-  touched=true; clearTimeout(saveTimer);
+  touched=true; if(draftId==='') $('jobnew').style.display='block'; clearTimeout(saveTimer);
   saveTimer=setTimeout(function(){ saveDraft().catch(function(){ if(!saveWarned){saveWarned=true;alert('This phone could not save the report. Keep this page open until the report is finished.');} }); },400);
 }
 ['input','change','click'].forEach(function(n){document.addEventListener(n,changed);});
@@ -1333,13 +1340,31 @@ function loadJob(id){
       if(draft){ restoreDraft(draft); touched=true; jobMsg('Your saved report for this job is open.',true); }
       else fillFromJob();
     });
-  }).catch(jobError);
+  }).catch(function(e){
+    // With no signal, a report already started on this phone can still be continued.
+    if(['team_code','not_set_up','not_found'].indexOf(e.message)>-1||draftId!==null) return jobError(e);
+    return findDraft([id]).catch(function(){return null;}).then(function(f){
+      if(!f||touched) return jobError(e);
+      draftId=id; $('jobnone').style.display='block'; restoreDraft(f.d); touched=true; jobMsg('No connection to the job list. Your saved report for this job is open, and you can keep working.',true);
+    });
+  });
+}
+function loadLoose(){
+  return findDraft(['']).catch(function(){return null;}).then(function(f){
+    draftId=''; if(!f) return;
+    restoreDraft(f.d); touched=true; $('jobnew').style.display='block'; jobMsg('Your unfinished report is open. It is not linked to a job.',true);
+  });
+}
+function startNew(){
+  if(!confirm('Start a new report? This erases the one that is open, with its photos and drawing.')) return;
+  clearTimeout(saveTimer); touched=false;
+  draftDb('readwrite',function(s){return s.delete(draftKey(''));}).then(function(){ location.href='?company='+company; },function(){ touched=true; alert('This phone could not clear the report. Try again.'); });
 }
 Object.keys(COMPANIES).forEach(function(c){ $('fco').add(new Option(COMPANIES[c].name,c)); });
 $('fco').value=company;
 $('joblbl').textContent=COMPANIES[company].name+' Job';
 if(company!=='pierless'){ $('bby').textContent='by '+COMPANIES[company].name; $('cofoot').textContent='R Point by '+COMPANIES[company].full; }
-if(query.get('job')) loadJob(query.get('job'));
+if(query.get('job')) loadJob(query.get('job')); else loadLoose();
 </script>
 <script type="text/plain" id="drawtool"><!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
