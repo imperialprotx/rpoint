@@ -1,2 +1,4 @@
 *
 !index.html
+!addr/
+!addr/*.json

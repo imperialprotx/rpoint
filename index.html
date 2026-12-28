@@ -304,12 +304,12 @@ textarea{resize:none;line-height:1.6}
       <button class="jbtn" onclick="saveCode()">Connect</button>
     </div>
     <button class="jbtn" id="jobpick" onclick="showJobs()">Choose a Job</button>
-    <button class="jbtn" id="jobnone" onclick="leave('?company='+company)" style="display:none;margin-top:8px">Report Without a Job</button>
-    <button class="jbtn" id="jobnew" onclick="startNew()" style="display:none;margin-top:8px">Start a New Report</button>
+    <button class="jbtn" id="jobnew" onclick="openJob(newId())" style="margin-top:8px">Create a New Job</button>
     <div id="joblist" style="display:none;margin-top:12px">
       <input type="search" id="jobfind" data-nosave placeholder="Search name, address or number" oninput="listJobs()">
       <div id="jobrows"></div>
     </div>
+    <button class="jbtn" id="jobdel" onclick="deleteMine()" style="display:none;margin-top:8px;border-color:var(--g200);color:#b42323">Delete This Job</button>
   </div>
   <div class="gap"></div>
   </div>
@@ -360,7 +360,7 @@ textarea{resize:none;line-height:1.6}
     <div class="stitle">Subject <em>Property</em> Details</div>
   </div>
   <div class="card">
-    <div class="field"><label class="flbl">Property Address</label><input type="text" id="faddr" placeholder="1234 Oak St, Sugar Land TX 77478" oninput="chkPVR(this.value)" autocomplete="street-address"></div>
+    <div class="field"><label class="flbl">Property Address</label><input type="text" id="faddr" placeholder="1234 Oak St, Sugar Land TX 77478" oninput="chkPVR(this.value);lookUp(this.value)" autocomplete="off" autocapitalize="words" spellcheck="false" aria-controls="addrlist"><div id="addrlist" role="listbox" aria-label="Matching addresses"></div></div>
     <div class="pvr" id="pvrc"><div class="pvrdot"></div><span id="pvrtxt"></span></div>
     <div class="field"><label class="flbl">Client Name</label><input type="text" id="fclnt" placeholder="First Last" autocomplete="name"></div>
     <div class="field"><label class="flbl">Client Phone</label><input type="text" id="fphone" placeholder="(000) 000-0000" inputmode="tel"></div>
@@ -646,6 +646,49 @@ function openDrawing(){
   };
   f.srcdoc=document.getElementById('drawtool').textContent.replace(/<\\\/script/g,'</'+'script');
   w.appendChild(f); document.body.appendChild(w);
+}
+
+// Address lookup. Public Texas address points for the Houston area are kept in addr/ as small files, one for each first two letters of a street,
+// so what is typed never leaves the phone except as those two letters. tools/addresses.py builds them.
+var ROAD={ST:'STREET SAINT',DR:'DRIVE',LN:'LANE',CT:'COURT',RD:'ROAD',CIR:'CIRCLE',BLVD:'BOULEVARD',AVE:'AVENUE',PL:'PLACE',TRL:'TRAIL',WAY:'WY',PKWY:'PARKWAY',TER:'TERRACE',CV:'COVE',HWY:'HIGHWAY',FWY:'FREEWAY',LOOP:'LP',SQ:'SQUARE',PT:'POINT',XING:'CROSSING',BND:'BEND',RUN:'',PATH:'',PASS:'',ALY:'ALLEY',N:'NORTH',S:'SOUTH',E:'EAST',W:'WEST',MT:'MOUNT',FM:'FARM',CR:'COUNTY',FT:'FORT'};
+var DIRS=['N','S','E','W','NORTH','SOUTH','EAST','WEST'];
+function words(t){ return t.toUpperCase().replace(/['.]/g,'').replace(/[^A-Z0-9]+/g,' ').trim().split(' ').filter(Boolean); }
+function split(w){ return w.length>1&&DIRS.indexOf(w[0])>-1&&!(w.length===2&&ROAD.hasOwnProperty(w[1])&&w[1].length>1)?{dir:w[0][0],name:w.slice(1)}:{dir:'',name:w}; }
+function fits(full,typed){ return full.indexOf(typed)===0||(ROAD[full]||'').split(' ').some(function(x){return x&&x.indexOf(typed)===0;}); }
+var addrFiles={};
+function addrFile(k){
+  if(!addrFiles[k]) addrFiles[k]=fetch('addr/'+k+'.json').then(function(r){ if(r.ok) return r.json(); if(r.status===404) return {c:[],s:[]}; throw new Error('addr'); }).catch(function(e){ delete addrFiles[k]; throw e; });
+  return addrFiles[k];
+}
+function nice(t){ return t.toLowerCase().replace(/[a-z0-9]+/g,function(w){ return /^(fm|cr|sh|ih|us|ne|nw|se|sw)$/.test(w)?w.toUpperCase():/^\d/.test(w)?w:cap(w).replace(/^Mc([a-z])/,function(m,c){return 'Mc'+c.toUpperCase();}); }); }
+function hasNo(list,n){ var at=0; return list.split(' ').some(function(x){ at+=parseInt(x,36); return at===n; }); }
+function findAddr(text,file){
+  var m=text.match(/^\s*(\d{1,6})[A-Za-z]?\s+(.+)$/), n=+m[1], q=split(words(m[2])), out=[], near=[];
+  file.s.forEach(function(e){
+    var s=split(words(e[0])), place=words(file.c[e[1]]+' TX TEXAS '+e[2]);
+    if(q.dir&&s.dir!==q.dir) return;
+    var i=0; while(i<q.name.length&&i<s.name.length&&fits(s.name[i],q.name[i])) i++;
+    if(!i||!q.name.slice(i).every(function(w){return place.some(function(p){return p.indexOf(w)===0;});})) return;
+    var a={t:n+' '+nice(e[0])+', '+[nice(file.c[e[1]]),'TX '+e[2]].filter(Boolean).join(', '),r:(i===s.name.length?0:1)+(s.name[0]===q.name[0]?0:2)};
+    if(hasNo(e[3],n)) out.push(a); else { a.no=true; near.push(a); }
+  });
+  var by=function(a,b){return a.r-b.r||a.t.length-b.t.length||(a.t<b.t?-1:1);};
+  return out.sort(by).slice(0,6).concat(out.length?[]:near.sort(by).slice(0,4));
+}
+var lookRun=0;
+function lookUp(text){
+  var me=++lookRun, box=document.getElementById('addrlist'), m=text.match(/^\s*\d{1,6}[A-Za-z]?\s+(.+)$/), w=m?split(words(m[1])).name[0]||'':'';
+  if(w.length<2&&!(w&&/\s/.test(m[1].trim()))){ box.textContent=''; return; }
+  addrFile((w+'_').slice(0,2)).then(function(file){
+    if(me!==lookRun) return; box.textContent='';
+    var hits=findAddr(text,file); if(hits.length===1&&hits[0].t===text) return;
+    hits.forEach(function(h){
+      var b=document.createElement('button'); b.type='button'; b.className='jrow'; b.setAttribute('role','option');
+      [['jtit',h.t]].concat(h.no?[['jsub','The street is on the list, but this house number is not. Check it.']]:[]).forEach(function(x){ var d=document.createElement('div'); d.className=x[0]; d.textContent=x[1]; b.appendChild(d); });
+      b.onclick=function(){ var f=document.getElementById('faddr'); lookRun++; f.value=h.t; box.textContent=''; chkPVR(h.t); changed({type:'ck',target:f}); };
+      box.appendChild(b);
+    });
+  },function(){ if(me===lookRun) box.textContent=''; });
 }
 
 function chkPVR(val){
@@ -1166,7 +1209,7 @@ var COMPANIES={
 var JOB_STATUS=[['on_the_way','On the way'],['on_site','On site'],['inspection_complete','Inspection complete'],['report_sent','Report sent']];
 var query=new URLSearchParams(location.search);
 var company=COMPANIES.hasOwnProperty(query.get('company'))?query.get('company'):'pierless';
-var job=null, jobs=[], touched=false, restoring=false;
+var job=null, jobs=[], mine=[], touched=false, restoring=false;
 function $(id){return document.getElementById(id);}
 function jobMsg(t,ok){ $('jobmsg').textContent=t||''; $('jobmsg').className='jmsg'+(ok?' ok':''); $('jobmsg').style.display=t?'block':'none'; }
 function teamCode(){ try{return localStorage.getItem('rp_team_code')||'';}catch(e){return '';} }
@@ -1196,20 +1239,25 @@ function saveCode(){
 }
 
 function showJobs(){
-  afterCode=showJobs; $('joblist').style.display='none'; jobMsg('Loading jobs...',true);
+  afterCode=showJobs; jobMsg('Loading jobs...',true);
+  draftDb('readonly',function(s){return s.get(mineKey());}).catch(function(){return null;}).then(function(l){ mine=l||[]; if(mine.length){ $('joblist').style.display='block'; listJobs(); } });
   api('jobs').then(function(d){
-    jobs=d.jobs; jobMsg(jobs.length?'':'No jobs were found.'); $('joblist').style.display='block'; listJobs();
+    jobs=d.jobs; jobMsg(jobs.length?'':'No scheduled jobs were found.'); $('joblist').style.display='block'; listJobs();
   }).catch(jobError);
 }
 function listJobs(){
   var q=$('jobfind').value.toLowerCase(), box=$('jobrows'); box.textContent='';
-  jobs.filter(function(j){return [j.number,j.name,j.address,j.date].join(' ').toLowerCase().indexOf(q)>-1;}).forEach(function(j){
+  [['Made on this phone',mine],['Scheduled',jobs]].forEach(function(g){
+  var rows=g[1].filter(function(j){return [j.number,j.name,j.address,j.date].join(' ').toLowerCase().indexOf(q)>-1;});
+  if(rows.length&&mine.length){ var h=document.createElement('div'); h.className='flbl'; h.style.margin='14px 0 0'; h.textContent=g[0]; box.appendChild(h); }
+  rows.forEach(function(j){
     var b=document.createElement('button'); b.className='jrow';
-    [['jtit',[j.number,j.name].filter(Boolean).join('  ')],['jsub',j.address||''],['jsub',[j.date,j.time,j.service].filter(Boolean).join(', ')]].forEach(function(x){
+    [['jtit',[j.number,j.name].filter(Boolean).join('  ')||'No client name yet'],['jsub',j.address||''],['jsub',[j.date,j.time,j.service].filter(Boolean).join(', ')]].forEach(function(x){
       var d=document.createElement('div'); d.className=x[0]; d.textContent=x[1]; b.appendChild(d);
     });
     b.onclick=function(){openJob(j.id);};
     box.appendChild(b);
+  });
   });
 }
 function switchCompany(c){
@@ -1217,7 +1265,6 @@ function switchCompany(c){
 }
 // Opening a job loads a clean page at the same address the dashboard button uses.
 function openJob(id){
-  if(draftId===''&&touched&&!confirm('The report you started is not linked to this job. It stays saved on this phone under Report Without a Job. Open the job?')) return;
   leave('?company='+company+'&job='+encodeURIComponent(id));
 }
 function leave(to){
@@ -1227,7 +1274,6 @@ function leave(to){
 }
 
 function showJob(){
-  $('jobnone').style.display='block';
   $('jobinfo').style.display='block'; $('jobpick').textContent='Choose a Different Job';
   $('jobtit').textContent=[job.number,job.name].filter(Boolean).join('  ');
   $('jobsub').textContent=[job.address,[job.date,job.time].filter(Boolean).join(' at ')].filter(Boolean).join('\n');
@@ -1280,7 +1326,8 @@ function fillFromJob(){
 
 // ── SAVED REPORTS ─────────────────────────────────────
 // A report is saved on this phone as it is filled in, photos included, so opening the job again continues it.
-// Each company also keeps one report that has no job. draftId is '' for that one, and null while nothing can be saved yet.
+// A job made in the app has an id that starts with my_ and lives only on this phone. A short list of them is kept beside the drafts.
+// draftId is null while nothing can be saved yet.
 function draftDb(mode,run){
   return new Promise(function(ok,no){
     var o=indexedDB.open('rpoint',1);
@@ -1294,6 +1341,10 @@ function draftDb(mode,run){
 }
 var draftId=null;
 function draftKey(id){return company+':'+id;}
+function mineKey(){return 'list:'+company;}
+function newId(){return 'my_'+Date.now();}
+function isMine(id){return /^my_/.test(id||'');}
+function listMine(s,change){ var q=s.get(mineKey()); q.onsuccess=function(){ s.put(change(q.result||[]),mineKey()); }; return q; }
 function findDraft(ids){
   return ids.reduce(function(p,id){ return p.then(function(f){ return f||draftDb('readonly',function(s){return s.get(draftKey(id));}).then(function(d){return d?{id:id,d:d}:null;}); }); },Promise.resolve(null));
 }
@@ -1301,13 +1352,17 @@ function saveDraft(){
   if(draftId===null||!touched||restoring) return Promise.resolve();
   var f={}; document.querySelectorAll('input[id],select[id],textarea[id]').forEach(function(e){ if(e.type!=='file'&&e.type!=='checkbox'&&!e.hasAttribute('data-nosave')) f[e.id]=e.value; });
   var d={fields:f,st:st,ck:ck,signs:signs,photos:fileData,names:[$('fncov').textContent,$('fnelev').textContent],opinion:opinionText,approved:opinionApproved,step:S,drawing:drawing};
-  return draftDb('readwrite',function(s){return s.put(d,draftKey(draftId));});
+  var id=draftId, v=function(k){return $(k).value.trim();};
+  return draftDb('readwrite',function(s){
+    if(isMine(id)) listMine(s,function(l){ return [{id:id,name:v('fclnt'),address:v('faddr'),date:v('fdate'),time:v('ftime'),service:st.tlabel}].concat(l.filter(function(j){return j.id!==id;})); });
+    return s.put(d,draftKey(id));
+  }).then(function(){ if(isMine(id)) try{localStorage.setItem('rp_open_'+company,id);}catch(e){} });
 }
 var saveTimer=null, saveWarned=false;
 function changed(e){
   if(restoring||(e.target.closest&&e.target.closest('#jobcard'))) return;
   if(e.type==='click'&&!e.target.closest('.screen,.botnav')) return;
-  touched=true; if(draftId==='') $('jobnew').style.display='block'; clearTimeout(saveTimer);
+  touched=true; if(isMine(draftId)) $('jobdel').style.display='block'; clearTimeout(saveTimer);
   saveTimer=setTimeout(function(){ saveDraft().catch(function(){ if(!saveWarned){saveWarned=true;alert('This phone could not save the report. Keep this page open until the report is finished.');} }); },400);
 }
 ['input','change','click'].forEach(function(n){document.addEventListener(n,changed);});
@@ -1345,26 +1400,31 @@ function loadJob(id){
     if(['team_code','not_set_up','not_found'].indexOf(e.message)>-1||draftId!==null) return jobError(e);
     return findDraft([id]).catch(function(){return null;}).then(function(f){
       if(!f||touched) return jobError(e);
-      draftId=id; $('jobnone').style.display='block'; restoreDraft(f.d); touched=true; jobMsg('No connection to the job list. Your saved report for this job is open, and you can keep working.',true);
+      draftId=id; restoreDraft(f.d); touched=true; jobMsg('No connection to the job list. Your saved report for this job is open, and you can keep working.',true);
     });
   });
 }
-function loadLoose(){
-  return findDraft(['']).catch(function(){return null;}).then(function(f){
-    draftId=''; if(!f) return;
-    restoreDraft(f.d); touched=true; $('jobnew').style.display='block'; jobMsg('Your unfinished report is open. It is not linked to a job.',true);
+// Opening R Point without a job goes back to the last job made here, or starts a new one.
+function loadMine(id){
+  var last=''; try{last=localStorage.getItem('rp_open_'+company)||'';}catch(e){}
+  return findDraft(id?[id]:[last,'']).catch(function(){return null;}).then(function(f){
+    draftId=f&&f.id||id||newId(); if(!f) return;
+    restoreDraft(f.d); touched=true; $('jobdel').style.display='block';
+    if(!f.id) saveDraft().then(function(){return draftDb('readwrite',function(s){return s.delete(draftKey(''));});}).catch(function(){});   // an older report with no job becomes one
+    jobMsg('This job was made in R Point and is saved on this phone.',true);
   });
 }
-function startNew(){
-  if(!confirm('Start a new report? This erases the one that is open, with its photos and drawing.')) return;
-  clearTimeout(saveTimer); touched=false;
-  draftDb('readwrite',function(s){return s.delete(draftKey(''));}).then(function(){ location.href='?company='+company; },function(){ touched=true; alert('This phone could not clear the report. Try again.'); });
+function deleteMine(){
+  if(!confirm('Delete this job from this phone, with its photos and drawing? This cannot be undone.')) return;
+  var id=draftId; clearTimeout(saveTimer); touched=false;
+  draftDb('readwrite',function(s){ listMine(s,function(l){return l.filter(function(j){return j.id!==id;});}); return s.delete(draftKey(id)); })
+    .then(function(){ try{localStorage.removeItem('rp_open_'+company);}catch(e){} location.href='?company='+company; },function(){ touched=true; alert('This phone could not delete the job. Try again.'); });
 }
 Object.keys(COMPANIES).forEach(function(c){ $('fco').add(new Option(COMPANIES[c].name,c)); });
 $('fco').value=company;
 $('joblbl').textContent=COMPANIES[company].name+' Job';
 if(company!=='pierless'){ $('bby').textContent='by '+COMPANIES[company].name; $('cofoot').textContent='R Point by '+COMPANIES[company].full; }
-if(query.get('job')) loadJob(query.get('job')); else loadLoose();
+if(query.get('job')&&!isMine(query.get('job'))) loadJob(query.get('job')); else loadMine(query.get('job'));
 </script>
 <script type="text/plain" id="drawtool"><!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
