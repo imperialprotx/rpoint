@@ -494,8 +494,10 @@ textarea{resize:none;line-height:1.6}
     <div class="cks" id="partbtns">
       <button type="button" class="ckc" id="partsurvey" onclick="doPart('survey')">Survey only</button>
       <button type="button" class="ckc" onclick="doPart('opinion')">Opinion only</button>
+      <button type="button" class="ckc" id="partboth" onclick="doPart('opinion+survey')">Opinion and survey</button>
       <button type="button" class="ckc" id="partphotos" onclick="doPart('photos')">Photos only</button>
       <button type="button" class="ckc" id="partcopy" onclick="copyPart(this)">Copy opinion text</button>
+      <button type="button" class="ckc" id="partobs" onclick="copyPart(this,true)">Copy observations</button>
     </div>
   </div>
   <div style="margin:0 16px 16px">
@@ -901,6 +903,7 @@ function missing(){
   if(unseen()) m.push('a look at the survey drawing in Step 3');
   if(!ck.move.length&&!surveyOnly()) m.push('the movement observed');
   if(ck.move.length>1&&!ck.main) m.push('the most notable movement');
+  if(!ck.slope&&!surveyOnly()) m.push('whether a floor slope was discernible');
   if(!ck.repair&&!surveyOnly()) m.push('whether previous repair was observed');
   if(ck.trees.some(function(t){return !t.at||!feet(t.d);})) m.push('each tree location and distance');
   if(d.some(function(x){return !x.at||!x.deg;})) m.push('the location and degree of each distress item');
@@ -1038,6 +1041,8 @@ function fillReview(){
   if(em) document.getElementById('emailtolbl').textContent='To: '+em;
   if(ph) document.getElementById('texttolbl').textContent='To: '+ph;
   document.getElementById('partsurvey').style.display=st.needsElev?'':'none';
+  document.getElementById('partboth').style.display=st.needsElev?'':'none';
+  document.getElementById('partobs').textContent='Copy observations';
   document.getElementById('partphotos').style.display=fileData.pics.length?'':'none';
   document.getElementById('partcopy').textContent=ck.kind==='TREC'?'Copy TREC foundation text':'Copy opinion text';
   var m=missing(), ok=opinionApproved;
@@ -1090,10 +1095,10 @@ function doGen(){ if(!noReport()&&approved()) openReport(); }
 // One part of the report as its own sheets, without the cover.
 function doPart(part){
   if(noReport()) return;
-  var r=levels();
+  var r=levels(), has=function(x){return part.split('+').indexOf(x)>-1;};
   if(part!=='opinion'&&unseen()){ approved(); return; }
-  if(part==='survey'&&(!r||r.bad||!ck.hw||!ck.lw)){ alert('The survey needs both readings, with the right plus and minus signs, and where each one is.'); go(2); return; }
-  if(part==='opinion'&&!approved()) return;
+  if(has('survey')&&(!r||r.bad||!ck.hw||!ck.lw)){ alert('The survey needs both readings, with the right plus and minus signs, and where each one is.'); go(2); return; }
+  if(has('opinion')&&!approved()) return;
   openReport(part);
 }
 // A TREC form has its own line for the foundation type, so the copied text follows the form.
@@ -1101,9 +1106,22 @@ function partText(){
   var f=document.getElementById('ffound').value.trim();
   return ck.kind==='TREC'?(f?'Type of Foundation(s): '+f+'\n':'')+'Comments:\n'+opinionText:opinionText;
 }
-function copyPart(b){
-  if(!approved()) return;
-  var t=partText(), name=b.textContent, done=function(x){ b.textContent=x; setTimeout(function(){fillReview();},2500); };
+// The observations as plain text, read from the same sheet the report prints.
+function obsText(){
+  var d=new DOMParser().parseFromString(buildReport('observations'),'text/html'), out=[], c=function(e){return e.textContent.replace(/\s+/g,' ').trim();};
+  d.querySelectorAll('.ct>*:not(h1):not(.sg)').forEach(function(e){
+    if(e.tagName==='TABLE') e.querySelectorAll('tr').forEach(function(tr){
+      var td=[].map.call(tr.querySelectorAll('td'),c); if(td.length) out.push(td[0]+(td[1]||td[2]?': '+td.slice(1).filter(Boolean).join(', '):''));
+    });
+    else if(e.tagName==='H3') out.push((out.length?'\n':'')+c(e));
+    else if(e.className==='box') out.push('\n'+[].map.call(e.children,c).join('\n'));
+    else { var x=e.cloneNode(true); x.querySelectorAll('br').forEach(function(q){q.replaceWith('\n');}); out.push(x.textContent.trim()); }
+  });
+  return out.join('\n');
+}
+function copyPart(b,obs){
+  if(obs?noReport():!approved()) return;
+  var t=obs?obsText():partText(), name=b.textContent, done=function(x){ b.textContent=x; setTimeout(function(){fillReview();},2500); };
   var no=function(){ done('Could not copy. Use Copy in Step 6'); };
   if(navigator.clipboard) navigator.clipboard.writeText(t).then(function(){done('Copied');},no); else no();
 }
@@ -1203,7 +1221,7 @@ function buildReport(part){
   if(v('fobs')) o+='<h3>Additional observations</h3><p>'+v('fobs').replace(/\n/g,'<br>')+'</p>';
   if(ck.repair&&ck.repair!=='None observed'){
     var seen=PR_ITEMS.filter(function(x){return ck.repairEv.indexOf(x.id)>-1;}).map(function(x){return x.lbl;}), note=esc(ck.repairNote.trim());
-    o+='<div class="box"><b>Prior repair and altered load path</b><p>'+(ck.repair==='Reported by owner'?'Prior repair was reported by the owner and was not confirmed during this inspection. Where repair has been performed, it alters':'The foundation has undergone prior repair that altered')+' the original design and support conditions. As a result, the foundation may no longer behave as one uniform unit, and the elevation profile may reflect the influence of the repair rather than natural settlement patterns alone. '+esc(C.legal)+' makes no representations regarding the quality, extent, or warranty status of any prior repair work.</p>'+(seen.length||note?'<p>Observed or noted: '+[seen.map(function(x){return low(x);}).join('; '),note].filter(Boolean).join('. ')+'</p>':'')+'</div>';
+    o+='<div class="box"><b>Prior repair and altered load path</b><p>'+(ck.repair==='Reported by owner'?'Prior repair was reported by the owner and was not confirmed during this inspection. Where repair has been performed, it alters':'The foundation has undergone prior repair that altered')+' the original design and support conditions. As a result, the foundation may no longer behave as one uniform unit'+(st.needsElev?', and the elevation profile may reflect the influence of the repair rather than natural settlement patterns alone':'')+'. '+esc(C.legal)+' makes no representations regarding the quality, extent, or warranty status of any prior repair work.</p>'+(seen.length||note?'<p>Observed or noted: '+[seen.map(function(x){return low(x);}).join('; '),note].filter(Boolean).join('. ')+'</p>':'')+'</div>';
   }
   S.push(['Field Observations',o]);
 
@@ -1218,18 +1236,24 @@ function buildReport(part){
     S.push(['Photographs',o]);
   }
   if(kind==='Homeowner'||kind==='Commercial') S.push(['Considerations','<p>The following practices are generally recommended for foundations in the expansive clay soils common to the Greater Houston area.</p><div class="two">'+C.care.map(function(x){return '<div class="box"><b>'+x[0]+'</b><p>'+x[1]+'</p></div>';}).join('')+'</div>']);
-  S.push(['Scope, Limitations and Liability',C.scope.map(function(p){return '<p>'+p+'</p>';}).join('')+'<div class="box"><b>About '+esc(C.full)+'</b><p>'+C.about+'</p></div>']);
+  // Without an elevation survey, the scope says the evaluation was visual.
+  var scope=st.needsElev?C.scope:C.scope.map(function(p){return p.indexOf('Elevation measurements')===0?'The evaluation was visual, and no elevation survey was performed.':p.replace('visual and/or elevation assessment','visual assessment');});
+  S.push(['Scope, Limitations and Liability',scope.map(function(p){return '<p>'+p+'</p>';}).join('')+'<div class="box"><b>About '+esc(C.full)+'</b><p>'+C.about+'</p></div>']);
 
   if(part){
     var who='<div class="sg" style="margin:0 0 .16in"><div><span class="l">Client</span><b>'+(v('fclnt')||'&nbsp;')+'</b></div><div><span class="l">Inspector</span><b>'+esc(st.iname)+'</b></div><div><span class="l">Date of inspection</span><b>'+date+'</b></div></div>';
-    S=S.filter(function(s){return s[0]==={survey:'Elevation Survey',opinion:'Observations and Professional Opinion',photos:'Photographs'}[part];});
-    if(part!=='opinion') S[0][1]=who+S[0][1];
-    if(part!=='photos') S[0][1]+='<p class="fr">'+C.scope[part==='survey'?2:0]+'</p>';
+    var names={survey:'Elevation Survey',opinion:'Observations and Professional Opinion',observations:'Field Observations',photos:'Photographs'}, want=part.split('+').map(function(x){return names[x];});
+    S=S.filter(function(s){return want.indexOf(s[0])>-1;});
+    S.forEach(function(s){
+      if(s[0]!==names.opinion) s[1]=who+s[1];
+      if(s[0]===names.opinion) s[1]+='<p class="fr">'+scope[0]+'</p>';
+      if(s[0]===names.survey) s[1]+='<p class="fr">'+scope[2]+'</p>';
+    });
   }
   var info=[['Client',v('fclnt')],['Date',date],['Inspection',esc(st.tlabel)],['Year built',v('fyear')],['Square footage',v('fsqft')],['Stories',v('fstories').replace(/ Story$/,'')],['Foundation',v('ffound')],['Estimated PVR',v('fpvr')]].filter(function(x){return x[1];});
   var wm='<svg viewBox="0 0 800 1035" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#5F86B3" stroke-width="1">'+topoLines()+'</svg>';
   var foot=function(t){return '<div class="tb"><div><img src="'+logo+'" alt=""></div><div><b>'+esc(C.legal)+'</b><br>Fort Bend and Greater Houston<br>'+C.site+'</div><div><span class="l">Project</span><br><b>'+addr+'</b></div><div><span class="l">Sheet title</span><span class="tt">'+t+'</span></div><div class="c"><span class="l">Sheet</span><span class="sn"></span><span class="l of"></span></div></div>';};
-  var title={survey:'Elevation Survey',opinion:'Foundation Opinion',photos:'Photographs'}[part]||'Foundation Inspection Report';
+  var title={survey:'Elevation Survey',opinion:'Foundation Opinion','opinion+survey':'Foundation Opinion and Elevation Survey',photos:'Photographs'}[part]||'Foundation Inspection Report';
   return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=836"><title>'+title+', '+addr+'</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;600;700&family=Playfair+Display&display=swap"><style>'+REPORT_CSS+'</style></head><body'+(part?' class="pt"':'')+'>'+
     (part?'':'<section class="pg cover">'+wm+'<div class="bd"></div><div class="ct"><div class="hd"><div class="ti">Foundation<br>Inspection <i>Report</i></div><img src="'+logo+'" alt="'+esc(C.full)+'"></div><div class="ad">'+addr+'</div>'+(isImg(fileData.cov)?'<img class="ph" src="'+fileData.cov+'">':'')+
       '<div class="cv"><div><h3>Project data</h3><table>'+info.map(function(x){return '<tr><td>'+x[0]+'</td><td>'+x[1]+'</td></tr>';}).join('')+'</table></div><div><h3>Sheet index</h3><table class="ix"></table></div></div></div><div class="ft"><b>'+C.tagline+'</b><span>'+esc(C.legal)+'</span><span>'+C.site+'</span></div></section>')+
