@@ -1,9 +1,10 @@
 // Cloudflare entry point. Serves the same job functions Netlify runs, so both hosts share one copy of the code.
-// Secrets (RPOINT_TOKEN, RPOINT_TEAM_CODE, IMPERIAL_CALENDAR_ICS) are Worker secrets and are never written in a file.
+// Secrets (RPOINT_TOKEN, RPOINT_TEAM_CODE, IMPERIAL_CALENDAR_ICS, ANTHROPIC_API_KEY, DRAWING_MODEL) are Worker secrets and are never written in a file.
 import pierless, { config as p } from './netlify/functions/pierless.mjs';
 import imperial, { config as i } from './netlify/functions/imperial.mjs';
+import drawing, { config as d } from './netlify/functions/drawing.mjs';
 
-const ROUTES = Object.fromEntries([[pierless, p], [imperial, i]].flatMap(([run, c]) => c.path.map((path) => [path, run])));
+const ROUTES = Object.fromEntries([[pierless, p], [imperial, i], [drawing, d]].flatMap(([run, c]) => c.path.map((path) => [path, run])));
 const json = (status, error) => new Response(JSON.stringify({ error }), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
 export default {

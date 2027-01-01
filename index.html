@@ -248,6 +248,10 @@ textarea{resize:none;line-height:1.6}
 .approve-btn{display:block;width:100%;padding:16px;background:var(--grn);color:white;border:none;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:10px;letter-spacing:.3px}
 .approve-btn:active{background:#3a8a5f;transform:scale(.98)}
 .approved-badge{display:none;background:var(--grnbg);border:1.5px solid var(--grnbd);border-radius:10px;padding:12px 16px;font-size:14px;font-weight:700;color:var(--grntx);text-align:center;margin-top:10px}
+.reading{display:flex;align-items:center;gap:14px}
+.reading i{flex:none;width:26px;height:26px;border-radius:50%;box-shadow:0 0 0 2px var(--mark);background:conic-gradient(var(--mark) 25%,#fff 0 50%,var(--mark) 0 75%,#fff 0);animation:spin 2.4s linear infinite}
+@media (prefers-reduced-motion:reduce){.reading i{animation:none}}
+.readlinks{display:flex;gap:24px;margin-top:4px}
 .cks{display:flex;flex-wrap:wrap;gap:8px}
 .ckc{min-height:44px;padding:8px 14px;border:1.5px solid var(--g200);border-radius:10px;background:white;color:var(--g800);font:600 15px inherit;font-family:inherit;cursor:pointer;text-align:left}
 .ckc[aria-pressed=true]{background:var(--pick);border-color:var(--pick);color:white}
@@ -391,14 +395,13 @@ textarea{resize:none;line-height:1.6}
     <div class="field" style="margin-bottom:0">
       <span class="flbl">Elevation Survey Map</span>
       <div class="uz" id="uzelev">
-        <input type="file" accept="image/*,.pdf" onchange="upld(this,'uzelev','fnelev')">
+        <input type="file" id="felev" accept="image/*,application/pdf" aria-label="Add your drawing" onchange="addDrawing(this)">
         <div class="uzicon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17"/><path d="M12 12V3.5a8.5 8.5 0 0 1 8.5 8.5zM12 12v8.5a8.5 8.5 0 0 1-8.5-8.5z" fill="currentColor"/></svg></div>
-        <div class="uztxt">Upload ArcSite floor plan<br><strong>with readings annotated</strong></div>
+        <div class="uztxt"><strong>Add your drawing</strong><br>Take a photo, or choose a picture or PDF</div>
         <div class="uzdone" id="fnelev"></div>
       </div>
-      <button type="button" class="jbtn solid" id="drawbtn" onclick="openDrawing()" style="width:100%;margin-top:10px">Draw the survey</button>
-      <div class="ibox" style="margin-top:8px">Trace your drawing, tap in the readings, and R Point makes the clean survey with contours. It fills in the highest, the lowest and the distance below.</div>
       <img id="elevprev" alt="Survey that goes in the report" style="display:none;width:100%;margin-top:10px;border:1px solid var(--g200);border-radius:8px">
+      <div id="readbox" aria-live="polite"></div>
     </div>
   </div>
   <div class="gap"></div>
@@ -611,24 +614,93 @@ function addPhotos(inp){
 }
 function upld(inp,zid,fnid){
   if(!inp.files||!inp.files[0]) return;
-  var key=zid==='uzcov'?'cov':'elev';
-  if(key==='elev'&&!/^image\//.test(inp.files[0].type)){ alert('A PDF cannot be printed in the report as it is. Tap Draw the survey and add the PDF there.'); inp.value=''; return; }
   var name=inp.files[0].name;
   shrink(inp.files[0],2200).then(function(d){
-    fileData[key]=d;
+    fileData.cov=d;
     document.getElementById(zid).classList.add('filled');
     document.getElementById(fnid).textContent='OK: '+name;
-    if(key==='elev'){ ck.drawn=false; showElev(); }
     touched=true; saveDraft().catch(function(){});
   },function(){ alert('That photo could not be opened. Try another one.'); });
 }
 
 // The drawing tool is a page of its own, kept below as text and opened over R Point in a frame.
 var drawing={state:null,image:null};
+// drawing.read is what came of reading the last drawing: {step:'working'|'done'|'off'|'code'|'fail', n, check, seen}
+function unseen(){ return !!(drawing.read&&drawing.read.step==='done'&&!drawing.read.seen); }
 function showElev(){
-  var i=document.getElementById('elevprev'), f=fileData.elev, ok=!!f&&/^data:image\//.test(f);
+  var i=document.getElementById('elevprev'), f=fileData.elev, ok=!!f&&/^data:image\//.test(f), r=drawing.read||{}, q=document.getElementById('readbox'), h='';
   i.style.display=ok?'block':'none'; if(ok) i.src=f; else i.removeAttribute('src');
-  document.getElementById('drawbtn').textContent=drawing.state?'Open the survey drawing':'Draw the survey';
+  var link=function(a,t){ return '<button type="button" class="cklink" onclick="'+a+'">'+t+'</button>'; }, hand=link('openDrawing()',drawing.state&&drawing.state.out.length?'Fix something':'Draw it by hand');
+  if(r.step==='working') h='<div class="ibox reading"><i></i><span>Reading your drawing and making the survey. Keep R Point open until it is done.</span></div>';
+  else if(r.step==='done') h=(r.check.length?'<div class="ibox amb">'+esc(r.check.join(' '))+'</div>':'')+(r.seen?'<div class="ibox grn">Checked against your drawing.</div>':'<div class="ibox">'+(r.n===1?'1 reading':r.n+' readings')+' found. Compare them with your drawing before this goes in a report.</div><button type="button" class="approve-btn" onclick="seenDrawing()">Looks right</button>')+'<div class="readlinks">'+hand+(r.seen?'':link('showOriginal()','See my drawing'))+'</div>';
+  else if(r.step==='code') h='<div class="ibox amb">Enter your team code once so R Point can read drawings on this phone.</div><input type="password" id="readcode" data-nosave aria-label="Team code" autocomplete="current-password" autocapitalize="off" style="margin-top:10px"><button type="button" class="jbtn solid" onclick="readCode()">Connect</button>';
+  else if(r.step==='off') h='<div class="ibox amb">Automatic drawing is not switched on yet. Your drawing will go in the report as it is.</div>'+hand;
+  else if(r.step==='fail') h='<div class="ibox amb">'+esc(r.why)+' Your drawing will go in the report as it is.</div><div class="readlinks">'+link('readDrawing()','Try again')+hand+'</div>';
+  else if(drawing.state) h=hand;
+  q.innerHTML=h;
+}
+function seenDrawing(){ drawing.read.seen=true; showElev(); drawCk(); touched=true; saveDraft().catch(function(){}); }
+function showOriginal(){
+  var w=document.createElement('div'); w.id='origwrap'; w.style.cssText='position:fixed;inset:0;z-index:9999;background:#fff;overflow:auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)';
+  w.innerHTML='<button type="button" class="jbtn" style="position:sticky;top:10px;left:16px;width:auto;margin:10px 16px;padding:10px 18px" onclick="this.parentNode.remove()">Close</button><img alt="Your drawing" style="display:block;width:100%">';
+  w.lastChild.src=drawing.image; document.body.appendChild(w);
+}
+function readCode(){ try{localStorage.setItem('rp_team_code',document.getElementById('readcode').value.trim());}catch(e){} readDrawing(); }
+function addDrawing(inp){
+  var f=inp.files&&inp.files[0]; inp.value=''; if(!f) return;
+  if(drawing.state&&(drawing.state.pts.length||drawing.state.out.length)&&!confirm('Replace the survey drawing you have now?')) return;
+  readDrawing(f);
+}
+var reading=null;
+function useSurvey(d){
+  drawing.state=d.state;
+  [['hi',d.hi],['lo',d.lo]].forEach(function(x){ document.getElementById('f'+x[0]).value=Math.abs(x[1]).toFixed(1); if((x[1]<0?-1:1)!==signs[x[0]]) togSign(x[0]); });
+  ck.drawn=true; ck.hw=cap(d.hiAt); ck.lw=cap(d.loAt);
+  if(!ck.trees.length) ck.trees=d.trees.slice(0,6).map(function(t){ var a=cap(t.at).replace(' center',''); return {at:RING.indexOf(a)>-1?a:'',d:t.ft?String(t.ft):'',kind:'',size:'',roots:false,next:false}; });
+  document.getElementById('fspan').value=d.ft||''; calcDiff(); calcTol();
+  fileData.elev=d.picture; document.getElementById('uzelev').classList.add('filled'); document.getElementById('fnelev').textContent='OK: Survey drawn in R Point';
+}
+// The drawing tool runs out of sight: it opens the picture, sends it to be read, straightens what comes back and draws the survey.
+// Without a file it reads the picture already in the report again.
+function readDrawing(file){
+  if(reading) reading.remove();
+  var f=reading=document.createElement('iframe'), mine=draftId, here=function(){ return reading===f&&draftId===mine; }, v=function(id){return document.getElementById(id).value;};
+  var keep=function(){ touched=true; saveDraft().catch(function(){}); };
+  var end=function(r){ if(here()){ drawing.read=r; showElev(); drawCk(); keep(); } if(reading===f) reading=null; f.remove(); };
+  drawing.read={step:'working'}; showElev();
+  f.title='Reading the drawing'; f.tabIndex=-1; f.setAttribute('aria-hidden','true'); f.style.cssText='position:fixed;left:-9999px;top:0;width:390px;height:640px;border:0';
+  f.rpHost={
+    auto:true, file:file, image:file?null:drawing.image, co:company, addr:v('faddr'), date:v('fdate'), close:function(){}, keep:function(){}, keepImage:function(){},
+    opened:function(i){ if(!here()) return; drawing.image=i; drawing.state=null; ck.drawn=false; fileData.elev=i; document.getElementById('uzelev').classList.add('filled'); document.getElementById('fnelev').textContent='OK: Your drawing'; showElev(); keep(); },
+    read:askReader,
+    partly:function(d){ if(here()){ drawing.state=d.state; drawing.image=d.image; } },
+    use:function(d){ if(here()){ drawing.image=d.image; useSurvey(d); } end({step:'done',n:d.n,check:d.check,seen:false}); },
+    fail:function(why){ end(why==='off'||why==='code'?{step:why}:{step:'fail',why:why}); }
+  };
+  f.srcdoc=document.getElementById('drawtool').textContent.replace(/<\\\/script/g,'</'+'script');
+  document.body.appendChild(f);
+}
+// Sends the picture to R Point's own server, which passes it to Claude. The answer arrives in small pieces.
+function askReader(blob){
+  return fetch('/api/drawing',{method:'POST',headers:{'Content-Type':'image/jpeg','X-Team-Code':encodeURIComponent(teamCode())},body:blob}).then(function(a){
+    if(a.status===401) throw 'code'; if(a.status===503||a.status===404) throw 'off';
+    if(a.status===429) throw 'The reader is busy.'; if(!a.ok||!a.body) throw 'The drawing could not be read.';
+    var from=a.body.getReader(), dec=new TextDecoder(), left='', text='', why='';
+    var take=function(l){
+      if(l.indexOf('data:')) return; var e=JSON.parse(l.slice(5));
+      if(e.type==='error') throw 'The drawing could not be read.';
+      if(e.type==='content_block_start'&&e.content_block.type==='fallback') text='';
+      if(e.type==='content_block_delta'&&e.delta.type==='text_delta') text+=e.delta.text;
+      if(e.type==='message_delta'&&e.delta.stop_reason) why=e.delta.stop_reason;
+    };
+    var next=function(){ return from.read().then(function(x){
+      left+=dec.decode(x.value||new Uint8Array(),{stream:!x.done}); var l=left.split('\n'); left=x.done?'':l.pop(); l.forEach(take);
+      if(!x.done) return next();
+      if(why!=='end_turn') throw 'The drawing could not be read all the way through.';
+      return JSON.parse(text);
+    }); };
+    return next();
+  }).catch(function(e){ throw typeof e==='string'?e:navigator.onLine===false?'This phone is offline.':'The drawing could not be read.'; });
 }
 function openDrawing(){
   if(document.getElementById('drawwrap')) return;
@@ -641,12 +713,8 @@ function openDrawing(){
     co:company, addr:v('faddr'), date:v('fdate'), close:close,
     keep:function(s){ drawing.state=s; keep(); }, keepImage:function(i){ drawing.image=i; keep(); },
     use:function(d){
-      drawing.state=d.state; if(!drawing.image) drawing.image=f.rpHost.image;
-      [['hi',d.hi],['lo',d.lo]].forEach(function(x){ document.getElementById('f'+x[0]).value=Math.abs(x[1]).toFixed(1); if((x[1]<0?-1:1)!==signs[x[0]]) togSign(x[0]); });
-      ck.drawn=true; ck.hw=cap(d.hiAt); ck.lw=cap(d.loAt);
-      if(!ck.trees.length) ck.trees=d.trees.slice(0,6).map(function(t){ var a=cap(t.at).replace(' center',''); return {at:RING.indexOf(a)>-1?a:'',d:t.ft?String(t.ft):'',kind:'',size:'',roots:false,next:false}; });
-      document.getElementById('fspan').value=d.ft||''; calcDiff(); calcTol();
-      fileData.elev=d.picture; document.getElementById('uzelev').classList.add('filled'); document.getElementById('fnelev').textContent='OK: Survey drawn in R Point';
+      if(!drawing.image) drawing.image=f.rpHost.image;
+      useSurvey(d); drawing.read=null;
       drawCk(); close(); keep();
     }
   };
@@ -830,6 +898,7 @@ function missing(){
   var m=[], r=levels(), d=Object.keys(ck.distress).map(function(k){return ck.distress[k];});
   if(st.type===null) m.push('the inspection type');
   if(st.needsElev){ if(!r) m.push('both elevation readings'); else if(r.bad) m.push('a check of the plus and minus signs on the readings'); if(!ck.hw||!ck.lw) m.push('where the readings are'); }
+  if(unseen()) m.push('a look at the survey drawing in Step 3');
   if(!ck.move.length&&!surveyOnly()) m.push('the movement observed');
   if(ck.move.length>1&&!ck.main) m.push('the most notable movement');
   if(!ck.repair&&!surveyOnly()) m.push('whether previous repair was observed');
@@ -1013,6 +1082,7 @@ function doShare(){
 }
 
 function approved(){
+  if(unseen()){ alert('Compare the survey with your drawing in Step 3, then tap Looks right.'); go(2); return false; }
   syncOpinion(); if(opinionApproved) return true;
   alert('Please read and approve the opinion in Step 6 first.'); go(5); return false;
 }
@@ -1021,6 +1091,7 @@ function doGen(){ if(!noReport()&&approved()) openReport(); }
 function doPart(part){
   if(noReport()) return;
   var r=levels();
+  if(part!=='opinion'&&unseen()){ approved(); return; }
   if(part==='survey'&&(!r||r.bad||!ck.hw||!ck.lw)){ alert('The survey needs both readings, with the right plus and minus signs, and where each one is.'); go(2); return; }
   if(part==='opinion'&&!approved()) return;
   openReport(part);
@@ -1388,6 +1459,7 @@ function restoreDraft(d){
     [['cov','uzcov','fncov'],['elev','uzelev','fnelev']].forEach(function(x,i){ if(d.photos[x[0]]){ fileData[x[0]]=d.photos[x[0]]; $(x[1]).classList.add('filled'); $(x[2]).textContent=d.names[i]; } });
     fileData.pics=d.photos.pics||[];
     if(d.drawing) drawing=d.drawing;
+    if(drawing.read&&drawing.read.step==='working') drawing.read={step:'fail',why:'R Point was closed before it finished.'};
     showElev();
     go(d.step||0);
   } finally { restoring=false; }
@@ -1653,7 +1725,41 @@ function panel(err){const st=s.step,u=b('undo','Undo',hist.length?'':'disabled')
 let url=null,run=0,timer;
 function settings(){const m=missing(),o=m.length?[]:odd();$('set').innerHTML=`${m.length?`<div class="need" style="margin:0">Still needed: ${m.join(', ')}.</div>`:`${host?'':`<div class="r">${Object.entries(CO).map(([k,v])=>b('c-'+k,v.short,`data-c="${k}" aria-pressed="${s.co===k}"`)).join('')}</div>`}<div class="r">${[['color','Color'],['lines','Contours'],['arrows','Fall arrows'],['orig','Original lines']].map(([k,t])=>b('o-'+k,t,`data-o="${k}" aria-pressed="${!!s.opt[k]}"`)).join('')}</div>${host?'':`<div class="r" style="margin-top:10px"><label class="f">Address<input id="addr" type="text" autocomplete="off" value="${esc(s.addr)}"></label><label class="f">Date of survey<input id="date" type="text" autocomplete="off" placeholder="December 23, 2026" value="${esc(s.date)}"></label></div>`}${s.opt.orig?'<div class="need">Original lines also show any handwriting on your drawing. Red marks are left out.</div>':''}${o.length?`<div class="need">Double check ${o.map(p=>`<b>${fmt(p.v)}</b> at the ${where(p)}`).join(' and ')}. ${o.length>1?'They sit':'It sits'} far from the values around ${o.length>1?'them':'it'}.</div>`:''}${s.scale&&!perPx()?'<div class="need">Enter the length on the Scale step to show distances.</div>':''}<div class="r" style="margin-top:12px" id="saves"><button class="c p" id="pdf">Save PDF</button><button class="c" id="png">Save image</button>${host?`<button class="c" id="dxf">CAD file</button>`:""}</div><p id="msg" style="margin:10px 0 0;font-size:14px;color:var(--soft)">${dl?'':'You can also press and hold the drawing to save it.'}</p>`}`;$('out').hidden=!!m.length}
 async function preview(){const me=++run;if(missing().length)return;const r=await sheet(1530);if(me!==run)return;const bl=await new Promise(q=>r.c.toBlob(q,'image/png'));if(me!==run)return;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(bl);$('out').src=url}
-async function use(t){if(missing().length)return;t.disabled=true;t.textContent='Adding to the report…';try{const r=await sheet(1700),k=1700/612,c=document.createElement('canvas');c.width=Math.round(556*k);c.height=Math.round(646*k);c.getContext('2d').drawImage(r.c,-Math.round(28*k),-Math.round(38*k));const q=stats();host.use({state:JSON.parse(JSON.stringify(s)),picture:c.toDataURL('image/jpeg',.86),hi:q.hi.v,lo:q.lo.v,ft:q.ft,hiAt:where(q.hi),loAt:where(q.lo),trees:s.trees.map(t=>({at:where(t),ft:treeInfo(t).ft}))})}catch(e){t.disabled=false;t.textContent='That did not work. Tap to try again'}}
+async function survey(){const r=await sheet(1700),k=1700/612,c=document.createElement('canvas');c.width=Math.round(556*k);c.height=Math.round(646*k);c.getContext('2d').drawImage(r.c,-Math.round(28*k),-Math.round(38*k));const q=stats();return{state:JSON.parse(JSON.stringify(s)),picture:c.toDataURL('image/jpeg',.86),hi:q.hi.v,lo:q.lo.v,ft:q.ft,hiAt:where(q.hi),loAt:where(q.lo),trees:s.trees.map(t=>({at:where(t),ft:treeInfo(t).ft}))}}
+async function use(t){if(missing().length)return;t.disabled=true;t.textContent='Adding to the report…';try{host.use(await survey())}catch(e){t.disabled=false;t.textContent='That did not work. Tap to try again'}}
+
+/* ---------- read a drawing without any tapping ---------- */
+// The homography that carries four corners onto four others.
+function onto(from,to){const A=[],b=[];from.forEach(([x,y],i)=>{const [u,v]=to[i];A.push([x,y,1,0,0,0,-u*x,-u*y],[0,0,0,x,y,1,-v*x,-v*y]);b.push(u,v)});const m=solve(A,b);return m&&(([x,y])=>{const z=m[6]*x+m[7]*y+1;return[(m[0]*x+m[1]*y+m[2])/z,(m[3]*x+m[4]*y+m[5])/z]})}
+function place(r){
+ let pts=[],add=(x,y)=>{pts.push([x,y]);return pts.length-1},two=w=>[add(w.x1,w.y1),add(w.x2,w.y2)];
+ const o=r.outline.map(p=>add(p.x,p.y)),w=r.walls.map(two),g=r.garage&&two(r.garage),c=r.scale&&r.scale.feet>0&&two(r.scale),f=r.reference&&add(r.reference.x,r.reference.y),v=r.readings.map(p=>add(p.x,p.y)),t=r.trees.map(p=>add(p.x,p.y));
+ const P=r.paper;if(P&&P.length===4){const q=P.map(p=>[p.x,p.y]),D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),W=Math.round((D(q[0],q[1])+D(q[3],q[2]))/2),H=Math.round((D(q[0],q[3])+D(q[1],q[2]))/2),m=W>200&&H>200&&onto(q,[[0,0],[W,0],[W,H],[0,H]]);if(m){quad=q;const was=img;flatten();if(img!==was)pts=pts.map(m)}}
+ for(let n={right:1,top:2,left:3}[r.front]||0;n--;){const h=img.height;turn();pts=pts.map(([x,y])=>[h-y,x])}
+ const at=i=>[...pts[i]],out=o.map(at),n=out.length,X=out.map(p=>p[0]),Y=out.map(p=>p[1]),size=Math.max(Math.max(...X)-Math.min(...X),Math.max(...Y)-Math.min(...Y));
+ // square up walls that are nearly square
+ const sq=(a,b)=>{const x=Math.abs(a[0]-b[0]),y=Math.abs(a[1]-b[1]);if(y<x*.14)a[1]=b[1]=(a[1]+b[1])/2;else if(x<y*.14)a[0]=b[0]=(a[0]+b[0])/2};
+ for(let k=0;k<60;k++)for(let i=0;i<n;i++)sq(out[i],out[(i+1)%n]);
+ s.out=out;s.closed=n>2;
+ s.walls=w.map(([a,b])=>{a=at(a);b=at(b);sq(a,b);return[a,b]}).filter(([a,b])=>Math.hypot(a[0]-b[0],a[1]-b[1])>size*.02).map(([a,b],i,all)=>{const E=[...out.map((p,j)=>[p,out[(j+1)%n]]),...all.filter((_,j)=>j!==i)];for(const e of[a,b]){let z={d:size*.03};const up=Math.abs(a[0]-b[0])<1;E.forEach(([p,q])=>{const m=seg(e,p,q);if(m.d<z.d&&(up?Math.abs(p[1]-q[1])<1:Math.abs(p[0]-q[0])<1))z=m});if(z.q){if(up)e[1]=z.q[1];else if(Math.abs(a[1]-b[1])<1)e[0]=z.q[0];else[e[0],e[1]]=z.q}}return[...a,...b]});
+ const snapTo=p=>{let b={d:size*.03};out.forEach(q=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<b.d)b={d,q}});return b.q?[...b.q]:p};
+ if(g)s.garage=[...snapTo(at(g[0])),...snapTo(at(g[1]))];if(c)s.scale={a:snapTo(at(c[0])),b:snapTo(at(c[1])),ft:String(Math.round(r.scale.feet*100)/100)};if(r.reference)s.ref=at(f);
+ // a mark that lands on a wall or just past it belongs inside
+ const mx=X.reduce((a,b)=>a+b,0)/n,my=Y.reduce((a,b)=>a+b,0)/n,pull=p=>{if(inside(p,out))return p;let z={d:size*.05};out.forEach((a,i)=>{const m=seg(p,a,out[(i+1)%n]);if(m.d<z.d)z=m});if(!z.q)return p;for(const[u,l]of[[mx-z.q[0],my-z.q[1]],[1,1],[-1,1],[1,-1],[-1,-1],[1,0],[-1,0],[0,1],[0,-1]]){const h=Math.hypot(u,l)||1,e=[z.q[0]+u/h*size*.015,z.q[1]+l/h*size*.015];if(inside(e,out))return e}return p};
+ s.pts=r.readings.map((q,i)=>{const[x,y]=pull(at(v[i]));return{x,y,v:Math.round(q.value*10)/10+0,ask:!q.sure||Math.abs(q.value)>10}});
+ s.trees=t.map(i=>{const[x,y]=at(i);return{x,y,ft:''}})}
+async function auto(){try{
+ if(host.file){await open(host.file);if(!img)return host.fail('That file could not be opened. Try a photo or a PDF.')}
+ if(!img)return host.fail('There is no drawing to read.');
+ host.opened(img.toDataURL('image/jpeg',.85));
+ const r=await host.read(await new Promise(q=>img.toBlob(q,'image/jpeg',.9)));
+ if(r.outline.length<3)return host.fail('The outside walls could not be made out.');
+ place(r);const image=img.toDataURL('image/jpeg',.85),m=missing(),ask=s.pts.filter(p=>p.ask),far=m.length?[]:odd().filter(p=>!p.ask),list=a=>a.map(p=>fmt(p.v)+' at the '+where(p)).join(', ');
+ s.pts.forEach(p=>delete p.ask);s.step=m.length?3:4;
+ if(m.length){host.partly({state:JSON.parse(JSON.stringify(s)),image});return host.fail('The survey is not complete. Still needed: '+m.join(', ')+'.')}
+ const check=[];if(ask.length)check.push('Hard to read: '+list(ask)+'.');if(far.length)check.push('Far from the values around '+(far.length>1?'them: ':'it: ')+list(far)+'.');if(r.unreadable>0)check.push((r.unreadable===1?'1 reading':r.unreadable+' readings')+' could not be read and '+(r.unreadable===1?'is':'are')+' left out.');if(!s.ref)check.push('No reference point was found.');if(!perPx())check.push('No wall length was found, so distances are blank.');if(r.front==='unknown')check.push('The front of the home is not marked. The bottom of the drawing was used.');
+ host.use({...await survey(),image,n:s.pts.length,check})
+}catch(e){host.fail(typeof e==='string'?e:'The drawing could not be read.')}}
 let dl=host?{save({filename,data}){const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}}:null;if(!host)Promise.resolve(window.claude?.use?.('downloads')).then(d=>{dl=d||null;if(dl&&$('msg'))$('msg').textContent=''}).catch(()=>{});
 async function out(kind){const m=$('msg');if(kind==='dxf'&&!perPx()){m.textContent='A CAD file needs real sizes. Set one known length on the Scale step first.';return}m.textContent='Preparing the file…';try{const n=(CO[s.co].short+' Elevation Survey '+(s.addr||'')).trim().replace(/[^\w-]+/g,'_');const r=kind==='dxf'?0:await sheet(2550),bl=r?await new Promise(q=>r.c.toBlob(q,kind==='pdf'?'image/jpeg':'image/png',.93)):await dxf(),data=kind==='pdf'?pdf(new Uint8Array(await bl.arrayBuffer()),r.c.width,r.c.height):bl;window.__last=data;if(!dl){m.textContent='Saving is not available here. Press and hold the drawing to save it.';return}await dl.save({filename:n+'.'+kind,data});m.textContent='Saved.'}catch(e){m.textContent='That did not save. Press and hold the drawing to save it as an image.'}}
 function go(n){if(s.step===3)drop();half=null;s.step=n;$('tabs').innerHTML=STEPS.map((t,i)=>`<button data-go="${i}" ${i===n?'aria-current="step"':''}>${t}</button>`).join('')+(host?'<button id="shut" style="flex:none;width:48px;font-size:20px" aria-label="Close and go back to the report">✕</button>':'');const last=n===4;$('stage').hidden=$('panel').hidden=last;$('sheet').hidden=!last;$('back').style.visibility=n?'visible':'hidden';$('next').textContent=last?host?'Use in report':'Start a new drawing':'Next: '+STEPS[n+1];if(last){settings();preview()}else{panel();size();paint()}save()}
@@ -1681,7 +1787,7 @@ const idb=(fn)=>new Promise((r,j)=>{const q=indexedDB.open('rpoint-drawing',1);q
 let sv;function save(){if(host){clearTimeout(sv);sv=setTimeout(()=>host.keep(JSON.parse(JSON.stringify(s))),250);return}window.claude?.hot?.snapshot?.(()=>s);clearTimeout(sv);const j=JSON.stringify(s);sv=setTimeout(()=>idb(o=>o.put(j,'state')).catch(()=>{}),250)}
 function saveImg(){if(host){host.keepImage(img?img.toDataURL('image/jpeg',.85):null);return}if(!img)return idb(o=>o.delete('img')).catch(()=>{});img.toBlob(x=>x&&idb(o=>o.put(x,'img')).catch(()=>{}),'image/jpeg',.9)}
 const ro=new ResizeObserver(()=>{if(!$('stage').hidden&&cv.clientWidth){const c=toI(cv.clientWidth/2,cv.width/dpr?cv.height/dpr/2:0);size();paint()}});ro.observe($('stage'));
-async function start(d){if(host){s={...blank(),...(host.state||{}),co:host.co,addr:host.addr,date:host.date};if(host.image)try{const i=await load(host.image);img=toCanvas(i,i.naturalWidth,i.naturalHeight)}catch(e){}go(s.step);size();fit();return}try{const j=d&&d.pts?d:JSON.parse(await idb(o=>o.get('state')));if(j&&j.pts)s={...blank(),...j};if(!s.sample){const x=await idb(o=>o.get('img'));if(x){const u=URL.createObjectURL(x),i=await load(u);img=toCanvas(i,i.naturalWidth,i.naturalHeight)}}}catch(e){}
+async function start(d){if(host){if(host.auto)host.state=null;s={...blank(),...(host.state||{}),co:host.co,addr:host.addr,date:host.date};if(host.image)try{const i=await load(host.image);img=toCanvas(i,i.naturalWidth,i.naturalHeight)}catch(e){}go(s.step);size();fit();if(host.auto)auto();return}try{const j=d&&d.pts?d:JSON.parse(await idb(o=>o.get('state')));if(j&&j.pts)s={...blank(),...j};if(!s.sample){const x=await idb(o=>o.get('img'));if(x){const u=URL.createObjectURL(x),i=await load(u);img=toCanvas(i,i.naturalWidth,i.naturalHeight)}}}catch(e){}
  if(s.sample){try{await document.fonts.load('600 34px Caveat')}catch(e){}img=sampleImg()}go(s.step);size();fit()}
 window.__rp={get s(){return s},sheet,dxf,smooth,where,toS};
 if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data);
