@@ -265,6 +265,8 @@ textarea{resize:none;line-height:1.6}
 .ckp label{font-size:13px;font-weight:600;color:var(--g600)}.ckp input{margin-top:4px}
 .ckpic{width:100%;max-height:240px;object-fit:contain;background:var(--g100);border-radius:8px;display:block;margin-bottom:10px}
 .cklink{border:0;background:none;color:var(--pick);font:700 14px inherit;font-family:inherit;min-height:44px;padding:0;text-decoration:underline;cursor:pointer}
+/* Opinion only: the four steps an opinion needs, and nothing about the client */
+body:not(.only) .onlyon,body.only .notonly,body.only #elevmapcard,body.only #st2::before{display:none!important}
 </style>
 </head>
 <body>
@@ -278,13 +280,13 @@ textarea{resize:none;line-height:1.6}
 </div>
 
 <div class="steptrack">
-  <div class="stab on" id="st0"><div class="sdot"></div><div class="slbl">Setup</div></div>
-  <div class="stab" id="st1"><div class="sdot"></div><div class="slbl">Property</div></div>
+  <div class="stab notonly on" id="st0"><div class="sdot"></div><div class="slbl">Setup</div></div>
+  <div class="stab notonly" id="st1"><div class="sdot"></div><div class="slbl">Property</div></div>
   <div class="stab" id="st2"><div class="sdot"></div><div class="slbl">Levels</div></div>
   <div class="stab" id="st3"><div class="sdot"></div><div class="slbl">Observed</div></div>
   <div class="stab" id="st4"><div class="sdot"></div><div class="slbl">Site</div></div>
   <div class="stab" id="st5"><div class="sdot"></div><div class="slbl">Opinion</div></div>
-  <div class="stab" id="st6"><div class="sdot"></div><div class="slbl">Review</div></div>
+  <div class="stab notonly" id="st6"><div class="sdot"></div><div class="slbl">Review</div></div>
 </div>
 
 <div class="scroll">
@@ -315,6 +317,8 @@ textarea{resize:none;line-height:1.6}
     </div>
     <button class="jbtn" id="jobpick" onclick="showJobs()">Choose a Job</button>
     <button class="jbtn solid" id="jobnew" onclick="openJob(newId())" style="margin-top:8px">Create a New Job</button>
+    <button class="jbtn" id="onlynew" onclick="openOnly()" style="margin-top:8px">Write an Opinion Only</button>
+    <div class="cksub" style="margin:8px 0 0">No client or address. Copy the opinion and paste it anywhere.</div>
     <div id="joblist" style="display:none;margin-top:12px">
       <input type="search" id="jobfind" data-nosave placeholder="Search name, address or number" oninput="listJobs()">
       <div id="jobrows"></div>
@@ -380,7 +384,7 @@ textarea{resize:none;line-height:1.6}
     <div class="field"><label class="flbl">Stories</label><select id="fstories"><option value="">Select</option><option>1 Story</option><option>1.5 Story</option><option>2 Story</option></select></div>
     <div class="field"><label class="flbl">Inspection Date</label><input type="text" id="fdate"></div>
     <div class="field"><label class="flbl">Inspection Time</label><input type="text" id="ftime" placeholder="e.g. 1:00 PM"></div>
-    <div class="field"><label class="flbl">Foundation Type</label><select id="ffound"><option value="">Select type</option><option>Slab on Ground / Post-Tension Cable</option><option>Slab on Ground / Conventional Reinforced</option><option>Pier &amp; Beam</option><option>Slab on Ground / Type Unknown</option></select></div>
+    <div id="foundhome"></div><div class="field" id="foundfld"><label class="flbl" for="ffound">Foundation Type</label><select id="ffound"><option value="">Select type</option><option>Slab on Ground / Post-Tension Cable</option><option>Slab on Ground / Conventional Reinforced</option><option>Pier &amp; Beam</option><option>Slab on Ground / Type Unknown</option></select></div>
     <div class="field" style="margin-bottom:0"><label class="flbl">PVR Zone</label><input type="text" id="fpvr" placeholder="Auto-filled from zip or enter manually"><div class="ibox" style="margin-top:8px">PVR auto-suggests from the zip code in the address above. Confirm or adjust as needed.</div></div>
   </div>
 </div>
@@ -389,7 +393,11 @@ textarea{resize:none;line-height:1.6}
 <div class="screen" id="sc2">
   <div class="shead">
     <div class="seyebrow">Step 3 of 7</div>
-    <div class="stitle">Survey <em>Map</em> &amp; Readings</div>
+    <div class="stitle"><span class="notonly">Survey <em>Map</em> &amp; Readings</span><span class="onlyon">Opinion <em>Only</em></span></div>
+  </div>
+  <div class="onlyon">
+    <div class="card"><div class="field"><span class="flbl">Who is the opinion for?</span><div data-ck="kind"></div></div><div id="foundonly"></div></div>
+    <div class="gap"></div>
   </div>
   <div class="card" id="elevmapcard">
     <div class="field" style="margin-bottom:0">
@@ -406,12 +414,13 @@ textarea{resize:none;line-height:1.6}
   </div>
   <div class="gap"></div>
   <div class="card">
-    <div class="field">
+    <div class="field notonly">
       <label class="flbl">Reference Point Location</label>
       <select id="fref"><option value="">Select reference point</option><option>Center of home (standard)</option><option>Rear left corner</option><option>Rear right corner</option><option>Front left corner</option><option>Front right corner</option><option>Custom -- describe in notes</option></select>
     </div>
     <div class="field">
       <span class="flbl">Elevation Readings (inches)</span>
+      <div class="cksub onlyon">Optional. Leave these blank when no survey was taken.</div>
       <div class="elrow">
         <div><div class="elsub">Highest reading</div><div class="elwrap"><button class="signbtn pos" id="sbhi" onclick="togSign('hi')" type="button">+</button><input class="elnum" type="number" id="fhi" placeholder="0.0" step="0.1" inputmode="decimal" oninput="calcDiff()"></div></div>
         <div><div class="elsub">Lowest reading</div><div class="elwrap"><button class="signbtn neg" id="sblo" onclick="togSign('lo')" type="button">-</button><input class="elnum" type="number" id="flo" placeholder="0.0" step="0.1" inputmode="decimal" oninput="calcDiff()"></div></div>
@@ -437,6 +446,7 @@ textarea{resize:none;line-height:1.6}
 <div class="screen" id="sc3">
   <div class="shead"><div class="seyebrow">Step 4 of 7</div><div class="stitle">What Was <em>Observed</em></div></div>
   <div data-ck="seen"></div>
+  <div class="notonly">
   <div class="card">
     <label class="flbl" for="fobs">Additional Observations</label>
     <textarea id="fobs" rows="4" placeholder="Optional. Printed on the observations page."></textarea>
@@ -450,6 +460,7 @@ textarea{resize:none;line-height:1.6}
     </div>
     <div class="cksub" id="picmsg" role="status" style="margin:8px 0 0"></div>
     <div data-ck="pics"></div>
+  </div>
   </div>
 </div>
 
@@ -532,7 +543,25 @@ var PR_ITEMS=[
 
 var PVR={"77002":"~2.0","77003":"~2.0","77004":"~2.5","77005":"~2.0","77006":"~2.0","77007":"~2.5","77008":"~2.5","77009":"~2.5","77019":"~2.0","77024":"~3.0","77025":"~2.5","77027":"~2.0","77030":"~2.0","77035":"~3.0","77036":"~3.0","77045":"~3.5","77054":"~2.5","77056":"~2.0","77057":"~2.5","77063":"~3.0","77071":"~3.5","77074":"~3.5","77077":"~3.0","77079":"~2.5","77081":"~3.0","77082":"~3.5","77083":"~4.0","77085":"~3.5","77095":"~1.5","77096":"~3.0","77099":"~4.0","77406":"~5.0","77407":"~4.5","77423":"~4.0","77441":"~4.5","77450":"~3.5","77459":"~5.0","77461":"~4.0","77469":"~4.5","77471":"~4.0","77477":"~3.5","77478":"~3.0","77479":"~3.5","77489":"~4.0","77494":"~4.5","77498":"~3.5","77545":"~5.0","77583":"~4.5","77584":"~5.0"};
 
+// Opinion only is an inspection type of its own. It skips the property and the report, and ends by copying the text.
+function onlyOpinion(){ return st.type===6; }
+function openOnly(){ leave('?company='+company+'&job='+newId()+'&only=opinion'); }
+function showOnly(){
+  var on=onlyOpinion(); document.body.classList.toggle('only',on);
+  if(on) $('foundonly').appendChild($('foundfld')); else $('foundhome').after($('foundfld'));
+  document.querySelectorAll('.screen .seyebrow').forEach(function(e,i){ e.textContent=on?(i<2?'Setup':'Step '+(i-1)+' of 4'):'Step '+(i+1)+' of 7'; });
+}
+function copyOnly(){
+  var b=$('btnnext'), m=missing(), t;
+  if(m.length){ alert('Still needed: '+andList(m)+'.'); return; }
+  approveOpinion(); if(!opinionApproved) return;
+  t=partText(); var done=function(x){ b.textContent=x; setTimeout(function(){ if(S===5) b.textContent='Copy Opinion'; },2500); };
+  var no=function(){ var a=$('opinionta'); a.focus(); a.select(); done('Selected. Use Copy on your phone'); };
+  if(navigator.clipboard) navigator.clipboard.writeText(t).then(function(){done('Copied');},no); else no();
+}
 function go(n){
+  if(onlyOpinion()){ if(n===6) return copyOnly(); if(n===1) n=S>1?0:2; }
+  showOnly();
   if(n<0||n>6) return;
   document.querySelectorAll('.screen').forEach(function(el,i){el.classList.toggle('on',i===n);});
   document.querySelectorAll('.stab').forEach(function(el,i){
@@ -545,7 +574,7 @@ function go(n){
   var bn=document.getElementById('btnnext');
   bb.style.display=n>0?'flex':'none';
   bn.style.display=n===6?'none':'block';
-  bn.textContent=n===5?'Review Report':'Continue';
+  bn.textContent=n===5?(onlyOpinion()?'Copy Opinion':'Review Report'):'Continue';
   drawCk();
   if(n===6) fillReview();
   if(n===0||n===6) document.getElementById('jobhome'+n).prepend(document.getElementById('jobcard'));
@@ -586,7 +615,7 @@ function pickT(idx,label,needsElev){
   [0,1,2,3,4,5].forEach(function(i){document.getElementById('tt'+i).classList.toggle('sel',i===idx);});
   document.getElementById('elevmapcard').style.display=needsElev?'block':'none';
   if(idx===5&&ck.kind==='Homeowner') ck.kind='Commercial'; else if(idx!==5&&ck.kind==='Commercial') ck.kind='Homeowner';
-  drawCk('kind');
+  drawCk('kind'); showOnly();
 }
 
 var fileData={cov:null,elev:null,pics:[]};
@@ -881,12 +910,12 @@ var CKV={
     return (m.length?'<div class="card"><div class="ibox amb" style="margin:0">Still needed: '+esc(andList(m))+'.</div></div><div class="gap"></div>':'')+
       (ck.kind==='Homeowner'||ck.kind==='Commercial'?box('Remedial leveling through underpinning',chips('lev',['Not appropriate','Refer to an engineer','Leave out'],ck.lev)):'')+
       box('Anything unusual','<textarea data-in="notes" data-nosave rows="2" aria-label="Anything unusual" placeholder="Optional. Added at the end, in your words.">'+esc(ck.notes)+'</textarea>')+
-      '<div class="card"><label class="flbl" for="opinionta">Opinion</label><div class="cksub">Built only from what you tapped. Read it and correct anything before you approve it.</div>'+
+      '<div class="card"><label class="flbl" for="opinionta">Opinion</label><div class="cksub">Built only from what you tapped. Read it and correct anything before you use it.</div>'+
       (stale?'<div class="ibox amb" id="ckstale" style="margin:0 0 10px">You edited this text, and the answers have changed since. <button type="button" class="cklink" data-act="redo">Rebuild it from the answers</button></div>':'')+
       '<textarea class="opinion-ta" id="opinionta" data-nosave rows="16">'+esc(ck.edit!==null?ck.edit:writeOpinion())+'</textarea>'+
-      '<button type="button" class="approve-btn" id="approvebtn" style="display:'+(opinionApproved?'none':'block')+'" onclick="approveOpinion()">&#10003; Approve this opinion</button>'+
-      '<div class="approved-badge" id="approvedbadge" style="display:'+(opinionApproved?'block':'none')+'">&#10003; Approved. Ready for the report.</div>'+
-      '<div class="cks" style="margin-top:12px"><button type="button" class="ckc" data-act="copy">Copy the text</button><button type="button" class="ckc" data-act="own">Write my own</button></div></div>';
+      '<button type="button" class="approve-btn notonly" id="approvebtn" style="display:'+(opinionApproved?'none':'block')+'" onclick="approveOpinion()">&#10003; Approve this opinion</button>'+
+      '<div class="approved-badge notonly" id="approvedbadge" style="display:'+(opinionApproved?'block':'none')+'">&#10003; Approved. Ready for the report.</div>'+
+      '<div class="cks" style="margin-top:12px"><button type="button" class="ckc notonly" data-act="copy">Copy the text</button><button type="button" class="ckc" data-act="own">Write my own</button><button type="button" class="ckc onlyon" onclick="openOnly()">Start another opinion</button></div></div>';
   }
 };
 function drawCk(only){
@@ -899,7 +928,7 @@ function syncOpinion(){ if(opinionApproved&&ck.base!==writeOpinion()){ opinionAp
 function missing(){
   var m=[], r=levels(), d=Object.keys(ck.distress).map(function(k){return ck.distress[k];});
   if(st.type===null) m.push('the inspection type');
-  if(st.needsElev){ if(!r) m.push('both elevation readings'); else if(r.bad) m.push('a check of the plus and minus signs on the readings'); if(!ck.hw||!ck.lw) m.push('where the readings are'); }
+  if(st.needsElev&&!(onlyOpinion()&&!$('fhi').value&&!$('flo').value)){ if(!r) m.push('both elevation readings'); else if(r.bad) m.push('a check of the plus and minus signs on the readings'); if(!ck.hw||!ck.lw) m.push('where the readings are'); }
   if(unseen()) m.push('a look at the survey drawing in Step 3');
   if(!ck.move.length&&!surveyOnly()) m.push('the movement observed');
   if(ck.move.length>1&&!ck.main) m.push('the most notable movement');
@@ -1455,7 +1484,7 @@ function saveDraft(){
   var d={fields:f,st:st,ck:ck,signs:signs,photos:fileData,names:[$('fncov').textContent,$('fnelev').textContent],opinion:opinionText,approved:opinionApproved,step:S,drawing:drawing};
   var id=draftId, v=function(k){return $(k).value.trim();};
   return draftDb('readwrite',function(s){
-    if(isMine(id)) listMine(s,function(l){ return [{id:id,name:v('fclnt'),address:v('faddr'),date:v('fdate'),time:v('ftime'),service:st.tlabel}].concat(l.filter(function(j){return j.id!==id;})); });
+    if(isMine(id)) listMine(s,function(l){ return [{id:id,name:v('fclnt')||(onlyOpinion()?'Opinion only':''),address:v('faddr'),date:v('fdate'),time:v('ftime'),service:st.tlabel}].concat(l.filter(function(j){return j.id!==id;})); });
     return s.put(d,draftKey(id));
   }).then(function(){ if(isMine(id)) try{localStorage.setItem('rp_open_'+company,id);}catch(e){} });
 }
@@ -1510,7 +1539,7 @@ function loadJob(id){
 function loadMine(id){
   var last=''; try{last=localStorage.getItem('rp_open_'+company)||'';}catch(e){}
   return findDraft(id?[id]:[last,'']).catch(function(){return null;}).then(function(f){
-    draftId=f&&f.id||id||newId(); if(!f) return;
+    draftId=f&&f.id||id||newId(); if(!f){ if(query.get('only')==='opinion'){ pickT(6,'Opinion Only',true); go(2); } return; }
     restoreDraft(f.d); touched=true; $('jobdel').style.display='block';
     if(!f.id) saveDraft().then(function(){return draftDb('readwrite',function(s){return s.delete(draftKey(''));});}).catch(function(){});   // an older report with no job becomes one
     jobMsg('This job was made in R Point and is saved on this phone.',true);
