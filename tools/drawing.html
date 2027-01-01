@@ -4,14 +4,13 @@
 <meta name="claude:search" content="Turns a photo, scan or PDF of a floor plan sketch into a clean elevation survey sheet. The user flattens the photo, taps the walls, sets the scale from one known distance, taps in each elevation reading and any trees, and saves a one page survey with contours and color. White and navy, like a building plan. Also a foundation survey, floor level or topographic map maker.">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Bebas+Neue&family=Caveat:wght@600&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#071426);--ink:light-dark(#012650,#e8f0fa);--soft:light-dark(#4a5f7a,#a5b7cd);--line:light-dark(#c9d5e3,#2b425e);--blue:light-dark(#1862b8,#6db1ff);--on:light-dark(#fff,#071426);--tint:light-dark(#dfe9f4,#0d2140);--warn:light-dark(#b45a00,#f2a54a)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:#fff;--ink:#0a1628;--soft:#5d6875;--line:#d3d8de;--blue:#1f639e;--mark:#d0202e;--on:#fff;--tint:#e9ecef;--warn:#b45a00}
 *{box-sizing:border-box;min-width:0}html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "DM Sans",system-ui,sans-serif;overflow:hidden}
 #app{height:100%;display:flex;flex-direction:column}
 nav{display:flex;border-bottom:1px solid var(--line);padding:0 6px;flex:none;justify-content:center}
 nav button{flex:1 1 auto;max-width:150px;border:0;background:none;color:var(--soft);font:500 14px "DM Sans",sans-serif;min-height:46px;padding:0 3px;border-bottom:3px solid transparent;cursor:pointer}
-nav button[aria-current]{color:var(--ink);font-weight:700;border-color:var(--blue)}
+nav button[aria-current]{color:var(--ink);font-weight:700;border-color:var(--mark)}
 #stage{flex:1;position:relative;background:var(--tint);overflow:hidden;min-height:180px}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 #zoom{position:absolute;right:10px;top:10px;display:grid;gap:6px}#zoom button{width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 20px "DM Sans";cursor:pointer}
@@ -29,7 +28,7 @@ label.f{display:block;flex:1 1 150px;font-size:14px;color:var(--soft)}
 .val{display:flex;align-items:center;gap:10px;margin:8px 0;min-height:44px}.val b{font:600 38px/1 "Barlow Condensed","Arial Narrow",sans-serif;min-width:74px}.val span{flex:1;font-size:14px;color:var(--soft);line-height:1.3}
 .need{border:1.5px solid var(--warn);border-radius:8px;padding:10px 14px;margin-top:10px;font-size:15px}
 footer{display:flex;gap:10px;padding:8px 16px calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);flex:none;max-width:760px;width:100%;margin:auto}
-footer button{min-height:48px;border-radius:10px;font:700 16px "DM Sans",sans-serif;cursor:pointer;border:1.5px solid var(--blue);background:var(--bg);color:var(--blue);padding:0 18px}footer .go{flex:1;background:var(--blue);color:var(--on)}
+footer button{min-height:48px;border-radius:10px;font:700 16px "DM Sans",sans-serif;cursor:pointer;border:1.5px solid var(--blue);background:var(--bg);color:var(--blue);padding:0 18px}footer .go{flex:1;border-color:var(--mark);background:var(--mark);color:var(--on)}
 [hidden]{display:none!important}
 </style></head><body><div id="app"><nav id="tabs" aria-label="Steps"></nav>
 <div id="stage"><canvas id="cv" aria-label="Your drawing. Tap to place points, drag to move, pinch to zoom."></canvas><div id="zoom"><button id="zi" aria-label="Zoom in">+</button><button id="zo" aria-label="Zoom out">−</button><button id="zf" aria-label="Fit the drawing">⤢</button></div></div>
@@ -172,12 +171,12 @@ function fit(){const w=cv.clientWidth,h=cv.clientHeight,W=img?img.width:1000,H=i
 function size(){dpr=Math.min(3,devicePixelRatio||1);cv.width=cv.clientWidth*dpr;cv.height=cv.clientHeight*dpr}
 function zoom(f,x=cv.clientWidth/2,y=cv.clientHeight/2){const k=Math.max(.08,Math.min(12,view.k*f)),r=k/view.k;view={k,x:x-(x-view.x)*r,y:y-(y-view.y)*r};paint()}
 function paint(){const g=cx;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,cv.width,cv.height);if(img){g.imageSmoothingQuality='high';g.globalAlpha=s.step===0?1:.62;g.fillStyle='#fff';g.fillRect(view.x,view.y,img.width*view.k,img.height*view.k);g.drawImage(img,view.x,view.y,img.width*view.k,img.height*view.k);g.globalAlpha=1}
- const L=(a,b,w,c,d=[])=>{g.strokeStyle=c;g.lineWidth=w;g.setLineDash(d);g.beginPath();g.moveTo(...toS(...a));g.lineTo(...toS(...b));g.stroke();g.setLineDash([])},dot=(p,r,c,f='#fff')=>{g.beginPath();g.arc(...toS(...p),r,0,7);g.fillStyle=f;g.fill();g.strokeStyle=c;g.lineWidth=2.5;g.stroke()},B='#1862b8',st=s.step;g.lineCap='round';
+ const L=(a,b,w,c,d=[])=>{g.strokeStyle=c;g.lineWidth=w;g.setLineDash(d);g.beginPath();g.moveTo(...toS(...a));g.lineTo(...toS(...b));g.stroke();g.setLineDash([])},dot=(p,r,c,f='#fff')=>{g.beginPath();g.arc(...toS(...p),r,0,7);g.fillStyle=f;g.fill();g.strokeStyle=c;g.lineWidth=2.5;g.stroke()},B='#d0202e',st=s.step;g.lineCap='round';
  const lab=(t,x,y,bg,fg)=>{g.font='700 13px "DM Sans",Arial';const w=g.measureText(t).width+10;g.fillStyle=bg;g.fillRect(x-w/2,y-10,w,20);g.strokeStyle=NAVY;g.lineWidth=1;g.strokeRect(x-w/2,y-10,w,20);g.fillStyle=fg;g.textAlign='center';g.fillText(t,x,y+4.5)};
- if(st===0){if(quad){g.fillStyle='#1862b822';g.beginPath();quad.forEach(p=>g.lineTo(...toS(...p)));g.fill();quad.forEach((p,i)=>L(p,quad[(i+1)%4],2,B));quad.forEach(p=>dot(p,13,B))}return}
+ if(st===0){if(quad){g.fillStyle='#d0202e1f';g.beginPath();quad.forEach(p=>g.lineTo(...toS(...p)));g.fill();quad.forEach((p,i)=>L(p,quad[(i+1)%4],2,B));quad.forEach(p=>dot(p,13,B))}return}
  if(s.garage){const b=box(s.garage),[x,y]=toS(b[0],b[1]);g.fillStyle='#4a5f7a22';g.fillRect(x,y,(b[2]-b[0])*view.k,(b[3]-b[1])*view.k)}
  edges().forEach(([a,b],i)=>L(a,b,i<s.out.length-(s.closed?0:1)?4:2.5,NAVY));
- if(st===1){if(mode==='out')s.out.forEach((p,i)=>dot(p,i===0&&!s.closed?10:6,B,i===0&&!s.closed?'#bfe0ff':'#fff'));if(half)dot(half,8,B)}
+ if(st===1){if(mode==='out')s.out.forEach((p,i)=>dot(p,i===0&&!s.closed?10:6,B,i===0&&!s.closed?'#f6c9cd':'#fff'));if(half)dot(half,8,B)}
  if(st===2&&s.scale){if(s.scale.b)L(s.scale.a,s.scale.b,3,'#c2410c',[8,6]);dot(s.scale.a,9,'#c2410c');if(s.scale.b)dot(s.scale.b,9,'#c2410c')}
  if(st===3){if(s.ref){dot(s.ref,9,NAVY);g.fillStyle=NAVY;for(const a of[-Math.PI/2,Math.PI/2]){const p=toS(...s.ref);g.beginPath();g.moveTo(...p);g.arc(...p,9,a,a+Math.PI/2);g.fill()}}
   s.trees.forEach((t,i)=>{const f=treeInfo(t);if(f.q)L([t.x,t.y],f.q,1.5,'#3d7a45',[4,4]);dot([t.x,t.y],12,'#3d7a45');const p=toS(t.x,t.y);g.fillStyle='#3d7a45';g.font='700 12px "DM Sans",Arial';g.textAlign='center';g.fillText('T'+(i+1),p[0],p[1]+4)});
