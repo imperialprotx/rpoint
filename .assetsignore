@@ -2,3 +2,5 @@
 !index.html
 !addr/
 !addr/*.json
+!apple-touch-icon.png
+!icon-32.png

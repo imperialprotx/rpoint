@@ -8,6 +8,9 @@
 <meta name="apple-mobile-web-app-title" content="R Point">
 <meta name="theme-color" content="#0a1628">
 <title>R Point by Pier-less</title>
+<link rel="icon" href="icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='24' fill='%23fff'/%3E%3Cg transform='translate(26.5,18.5) scale(.67)'%3E%3Cpath d='M0,0H75L100,25V64L87,80L100,95V124H73V104L57,87H27V124H0Z' fill='%230a1628'/%3E%3Ccircle cx='54' cy='43.5' r='30' fill='%23fff'/%3E%3Cpath d='M54,43.5V13.50A30.00,30.00 0 0 1 84.00,43.5ZM54,43.5V73.50A30.00,30.00 0 0 1 24.00,43.5Z' fill='%23d0202e'/%3E%3C/g%3E%3C/svg%3E" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 :root{
@@ -22,10 +25,9 @@ html,body{height:100%;overflow:hidden;font-family:-apple-system,"Helvetica Neue"
 .app{display:flex;flex-direction:column;height:100vh;height:100dvh;max-width:480px;margin:0 auto;background:var(--g100);overflow:hidden}
 .topbar{background:var(--navy);flex-shrink:0;border-bottom:3px solid var(--blue);padding:0 14px;height:58px;display:flex;align-items:center;justify-content:space-between}
 .brand{display:flex;align-items:center;gap:10px}
-.rbadge{width:36px;height:36px;background:var(--blue);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;color:white;font-style:italic;font-family:Georgia,serif}
 .brand-words{line-height:1.15}
-.bname{font-size:16px;font-weight:700;color:white;letter-spacing:.5px}
-.bby{font-size:10px;color:var(--cyan);letter-spacing:1.5px;text-transform:uppercase}
+.bname svg{display:block;height:23px}
+.bby{margin-top:4px;font-size:10px;color:var(--cyan);letter-spacing:1.5px;text-transform:uppercase}
 .ichip{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);border-radius:20px;padding:5px 12px;font-size:11px;color:rgba(255,255,255,.6);white-space:nowrap;max-width:170px;overflow:hidden;text-overflow:ellipsis}
 .ichip.set{color:var(--cyan);border-color:rgba(0,180,216,.4);background:rgba(0,180,216,.08)}
 .steptrack{background:var(--navy2);flex-shrink:0;display:flex;padding:0 4px;border-bottom:1px solid rgba(255,255,255,.07)}
@@ -258,9 +260,8 @@ textarea{resize:none;line-height:1.6}
 
 <div class="topbar">
   <div class="brand">
-    <div class="rbadge">R</div>
     <div class="brand-words">
-      <div class="bname">R Point</div>
+      <div class="bname"><svg role="img" aria-label="R Point" viewBox="0 0 535 110"><g transform="translate(0,5)"><path d="M78.57 66.86V100.00H59.14V71.29L50.57 61.71H19.43V100.00H0.00V0.00H62.71L78.00 15.43V45.71L68.29 55.57ZM19.43 45.71H53.86L58.86 40.71V21.29L53.86 16.29H19.43Z" fill="#fff"/><path d="M118.57 0.00H181.29L196.57 15.43V50.43L181.14 66.00H138.00V100.00H118.57ZM172.43 49.71 177.43 44.71V21.29L172.43 16.29H138.00V49.71Z" fill="#fff"/><circle cx="262.57" cy="50.0" r="54.50" fill="#d0202e"/><path d="M262.57,50.0V6.94A43.06,43.06 0 0 0 219.51,50.0ZM262.57,50.0V93.06A43.06,43.06 0 0 0 305.62,50.0Z" fill="#fff"/><path d="M329.57 0.00H349.00V100.00H329.57Z" fill="#fff"/><path d="M364.00 0.00H381.43L426.00 67.86H426.29V0.00H445.00V100.00H427.57L383.00 32.29H382.71V100.00H364.00Z" fill="#fff"/><path d="M485.86 16.43H456.00V0.00H535.14V16.43H505.29V100.00H485.86Z" fill="#fff"/></g></svg></div>
       <div class="bby" id="bby">by Pier-less</div>
     </div>
   </div>
