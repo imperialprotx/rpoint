@@ -532,14 +532,18 @@ body:not(.only) .onlyon,body.only .notonly,body.only #elevmapcard,body.only #st2
 var S=0;
 var signs={hi:1,lo:-1};
 var st={insp:null,iname:'',ilic:'',showLic:true,type:null,tlabel:'',needsElev:false,diff:null,span:null};
+// lbl is the button, txt is how it reads in a sentence.
 var PR_ITEMS=[
-  {id:'knockouts',lbl:'Visible concrete knockouts / access holes'},
-  {id:'patched',lbl:'Patched concrete at slab perimeter'},
-  {id:'disturbed',lbl:'Unsettled or disturbed soil near foundation'},
-  {id:'highperim',lbl:'Elevated perimeter readings inconsistent with interior profile'},
-  {id:'piers',lbl:'Visible piers, brackets, or steel components'},
-  {id:'other',lbl:'Other, described in the notes'}
+  {id:'knockouts',lbl:'Concrete knockouts or access holes',txt:'concrete knockouts or access holes'},
+  {id:'patched',lbl:'Patched concrete at slab edge',txt:'patched concrete at the slab edge'},
+  {id:'disturbed',lbl:'Disturbed or settled soil',txt:'disturbed or settled soil near the foundation'},
+  {id:'piers',lbl:'Visible piers, brackets or steel',txt:'visible piers, brackets or steel components'},
+  {id:'highperim',lbl:'Atypical elevation readings',txt:'atypical elevation readings'},
+  {id:'disclosure',lbl:'Seller or owner disclosure',txt:'a disclosure by the seller or owner'},
+  {id:'records',lbl:'Repair records or warranty',txt:'repair records or a warranty'}
 ];
+function repaired(){ return !!ck.repair&&ck.repair!=='None observed'; }
+function repairSigns(){ return PR_ITEMS.filter(function(x){return ck.repairEv.indexOf(x.id)>-1;}).map(function(x){return x.txt;}); }
 
 var PVR={"77002":"~2.0","77003":"~2.0","77004":"~2.5","77005":"~2.0","77006":"~2.0","77007":"~2.5","77008":"~2.5","77009":"~2.5","77019":"~2.0","77024":"~3.0","77025":"~2.5","77027":"~2.0","77030":"~2.0","77035":"~3.0","77036":"~3.0","77045":"~3.5","77054":"~2.5","77056":"~2.0","77057":"~2.5","77063":"~3.0","77071":"~3.5","77074":"~3.5","77077":"~3.0","77079":"~2.5","77081":"~3.0","77082":"~3.5","77083":"~4.0","77085":"~3.5","77095":"~1.5","77096":"~3.0","77099":"~4.0","77406":"~5.0","77407":"~4.5","77423":"~4.0","77441":"~4.5","77450":"~3.5","77459":"~5.0","77461":"~4.0","77469":"~4.5","77471":"~4.0","77477":"~3.5","77478":"~3.0","77479":"~3.5","77489":"~4.0","77494":"~4.5","77498":"~3.5","77545":"~5.0","77583":"~4.5","77584":"~5.0"};
 
@@ -894,7 +898,7 @@ var CKV={
         (ck.move.length>1?'<div class="ckh">Which is most notable?</div><div class="cks">'+ck.move.map(function(k){return chip('main',k,ck.main===k,moveName(k));}).join('')+'</div>':''),'Tap everything that applies.')+
       box('Discernible floor slope',chips('slope',['None'].concat(DEG),ck.slope)+(ck.slope&&ck.slope!=='None'?'<div class="ckh">Where?</div>'+nine('slopeAt',ck.slopeAt):''))+dis+
       box('Evidence of previous foundation repair',chips('repair',REPAIR,ck.repair)+(ck.repair&&ck.repair!=='None observed'?'<div class="ckh">Where?</div>'+nine('repairAt',ck.repairAt)+
-        '<div class="ckh">What was seen, optional</div><div class="cks">'+PR_ITEMS.map(function(p){return chip('repairEv',p.id,ck.repairEv.indexOf(p.id)>-1,p.lbl);}).join('')+'</div><textarea data-in="repairNote" data-nosave rows="2" aria-label="Notes about the repair" placeholder="Notes about the repair, optional" style="margin-top:10px">'+esc(ck.repairNote)+'</textarea>':''));
+        '<div class="ckh">What is the evidence?</div><div class="cks">'+PR_ITEMS.map(function(p){return chip('repairEv',p.id,ck.repairEv.indexOf(p.id)>-1,p.lbl);}).join('')+'</div><textarea data-in="repairNote" data-nosave rows="2" aria-label="Other evidence of repair" placeholder="Other evidence, in your words" style="margin-top:10px">'+esc(ck.repairNote)+'</textarea>':''));
   },
   site:function(){
     return box('Trees near the home','<div class="cks">'+[0,1,2,3,4,5,6].map(function(n){return chip('count',String(n),ck.trees.length===n);}).join('')+'</div>'+
@@ -934,6 +938,7 @@ function missing(){
   if(ck.move.length>1&&!ck.main) m.push('the most notable movement');
   if(!ck.slope&&!surveyOnly()) m.push('whether a floor slope was discernible');
   if(!ck.repair&&!surveyOnly()) m.push('whether previous repair was observed');
+  if(ck.repair==='Observed'&&!repairSigns().length&&!ck.repairNote.trim()&&!surveyOnly()) m.push('the evidence of previous repair');
   if(ck.trees.some(function(t){return !t.at||!feet(t.d);})) m.push('each tree location and distance');
   if(d.some(function(x){return !x.at||!x.deg;})) m.push('the location and degree of each distress item');
   return m;
@@ -951,10 +956,10 @@ function writeOpinion(){
   if(D.length) a+=' The distress observed includes '+andList(D.map(function(k){ var d=ck.distress[k]; return low(k)+(d.at?' '+atHome(d.at):'')+(d.deg?' ('+low(d.deg)+')':''); }))+'.';
   if(a.trim()) p.push(a.trim());
   var e=[];
-  if(r&&!r.bad) e.push('The elevation survey recorded readings from '+signedIn(r.h)+' inches'+(ck.hw?' '+atHome(ck.hw):'')+' to '+signedIn(r.l)+' inches'+(ck.lw?' '+atHome(ck.lw):'')+', an approximate total differential of '+r.total.toFixed(1)+' inches'+(span?' across approximately '+span+' feet':'')+'.');
+  if(r&&!r.bad) e.push('The elevation survey recorded readings from '+signedIn(r.h)+' inches'+(ck.hw?' '+atHome(ck.hw):'')+' to '+signedIn(r.l)+' inches'+(ck.lw?' '+atHome(ck.lw):'')+', an approximate total differential of '+r.total.toFixed(1)+' inches'+(span?' across approximately '+span+' feet':'')+'. The readings are an approximate sampling of the foundation at the time of inspection, and they change as the soil gains and loses moisture.');
   if(ck.slope==='None') e.push('No discernible floor slope was observed.');
   else if(ck.slope) e.push('A '+low(ck.slope)+' floor slope was discernible'+(ck.slopeAt?' '+atHome(ck.slopeAt):'')+'.');
-  if(ck.repair&&ck.repair!=='None observed') e.push({'Observed':'Foundation repair work appears to have been performed','Reported by owner':'Previous foundation repair work was reported by the owner','Documents provided':'Documents describing previous foundation repair work were provided'}[ck.repair]+(ck.repairAt?' '+atHome(ck.repairAt):'')+'.'+(onPiers()?'':' A slab on which repair work has been performed no longer behaves entirely as the monolithic floating slab it was designed to be.'));
+  if(ck.repair&&ck.repair!=='None observed') e.push({'Observed':'Foundation repair work appears to have been performed','Reported by owner':'Previous foundation repair work was reported by the owner','Documents provided':'Documents describing previous foundation repair work were provided'}[ck.repair]+(ck.repairAt?' '+atHome(ck.repairAt):'')+'.'+(repairSigns().length?' The evidence includes '+andList(repairSigns())+'.':'')+(ck.repairNote.trim()?' '+ck.repairNote.trim().replace(/([^.!?])$/,'$1.'):'')+(onPiers()?' Where repair work has been performed, the foundation is technically no longer supported as its original design intended.':' A slab on which repair work has been performed is technically no longer performing as its original engineering design intended, because it may no longer move uniformly as one monolithic floating slab.'));
   if(e.length) p.push(e.join(' '));
   var asks=(ck.kind==='Homeowner'||ck.kind==='Commercial')&&main&&main!=='none';
   if(asks) p.unshift(HEADS[0]);
@@ -1232,7 +1237,7 @@ function buildReport(part){
     var ref=v('fref'), drawn=ck.drawn&&isImg(fileData.elev);
     S.push(['Elevation Survey',(isImg(fileData.elev)?'<img class="sv'+(drawn?'':' up')+'" src="'+fileData.elev+'">':'')+(drawn?'':
       '<h3>Results</h3>'+table(null,[['Approximate total differential',r?r.total.toFixed(1)+' inches':'Not recorded'],['Highest reading',r?signedIn(r.h)+' inches'+(ck.hw?', '+low(ck.hw):''):'Not recorded'],['Lowest reading',r?signedIn(r.l)+' inches'+(ck.lw?', '+low(ck.lw):''):'Not recorded']].concat(st.span?[['Distance between them','Approximately '+st.span+' feet']]:[],ref&&!/custom/i.test(ref)?[['Reference point',ref]]:[]))+
-      '<p class="fr">Values are approximate relative elevations in inches from one reference point. Positive values sit higher and negative values sit lower. This is not an engineering drawing.</p>')]);
+      '<p class="fr">Values are an approximate sampling of relative elevations in inches from one reference point. The entire foundation was not measured, and values change with the moisture in the soil. Positive values sit higher and negative values sit lower. This is not an engineering drawing.</p>')]);
   }
 
   // observations
@@ -1248,9 +1253,13 @@ function buildReport(part){
     .concat(SITE.filter(function(x){return ck.site.indexOf(x[0])>-1;}).map(function(x){return [x[1],x[0]==='leak'?'Possible, not confirmed':'Observed'];}));
   if(site.length) o+='<h3>Site</h3>'+table(null,site);
   if(v('fobs')) o+='<h3>Additional observations</h3><p>'+v('fobs').replace(/\n/g,'<br>')+'</p>';
-  if(ck.repair&&ck.repair!=='None observed'){
-    var seen=PR_ITEMS.filter(function(x){return ck.repairEv.indexOf(x.id)>-1;}).map(function(x){return x.lbl;}), note=esc(ck.repairNote.trim());
-    o+='<div class="box"><b>Prior repair and altered load path</b><p>'+(ck.repair==='Reported by owner'?'Prior repair was reported by the owner and was not confirmed during this inspection. Where repair has been performed, it alters':'The foundation has undergone prior repair that altered')+' the original design and support conditions. As a result, the foundation may no longer behave as one uniform unit'+(st.needsElev?', and the elevation profile may reflect the influence of the repair rather than natural settlement patterns alone':'')+'. '+esc(C.legal)+' makes no representations regarding the quality, extent, or warranty status of any prior repair work.</p>'+(seen.length||note?'<p>Observed or noted: '+[seen.map(function(x){return low(x);}).join('; '),note].filter(Boolean).join('. ')+'</p>':'')+'</div>';
+  if(repaired()){
+    // The work is never named by its method and never evaluated.
+    var signs2=repairSigns(), note=ck.repairNote.trim(), told=ck.repair==='Reported by owner', papers=ck.repair==='Documents provided'||ck.repairEv.indexOf('records')>-1;
+    o+='<div class="box"><b>Previous foundation repair</b><p>'+(told?'Previous foundation repair work was reported by the owner and was not confirmed during this inspection.':papers&&ck.repair!=='Observed'?'Documents describing previous foundation repair work were provided.':'Foundation repair work appears to have been performed.')+
+      (signs2.length?' The evidence includes '+esc(andList(signs2))+'.':'')+(note?' '+esc(note).replace(/([^.!?])$/,'$1.'):'')+'</p><p>'+
+      (onPiers()?'Where repair work has been performed, the foundation is technically no longer supported as its original design intended, and the repaired and unrepaired areas can move differently.':'A slab on ground foundation is designed to float on the soil and move as one unit. Once repair work has been performed, the slab is technically no longer performing as its original engineering design intended, because the repaired and unrepaired areas can move differently. It may no longer move uniformly as one monolithic slab.')+
+      (st.needsElev?' The elevation readings may reflect the repair work as well as the soil.':'')+'</p><p>'+(papers?'Repair work may also exist in areas other than those noted.':'The extent, method and date of the work are unknown, and it may exist in areas other than those noted.')+' This report does not evaluate any previous repair work and offers no opinion on its adequacy or performance.</p></div>';
   }
   S.push(['Field Observations',o]);
 
@@ -1324,7 +1333,8 @@ var COMPANIES={
     scope:[
       'This report constitutes the professional opinion of Pier-less Foundation Services LLC based on a visual and/or elevation assessment performed on the date indicated. It is not an engineering report, structural analysis, or warranty of any kind.',
       'Pier-less Foundation Services LLC is an independent inspection company. The inspector does not perform foundation repair, recommend specific repair contractors, or accept referral fees. This evaluation is provided solely as a professional opinion to assist the client in understanding the current observable condition of the foundation.',
-      'Elevation measurements are obtained using a Zip Level Pro-2000 or equivalent precision altimeter and are accurate to within approximately &plusmn;1/8 inch under normal field conditions. All differential values reported are approximate and intended as reference data in the context of a professional field evaluation.',
+      'Elevation measurements are a sampling. Readings are taken at selected accessible points using a Zip Level Pro-2000 or equivalent precision altimeter, accurate to within approximately &plusmn;1/8 inch under normal field conditions. The entire foundation is not measured, and conditions between the points are estimated.',
+      'All measurements, distances and other values in this report are approximate. They are not static. They describe the foundation only at the time of inspection. Clay soils swell and shrink as they gain and lose moisture, and the foundation moves with them, so a later inspection can produce different results.',
       'Hidden or latent defects, subsurface conditions, active plumbing leaks, post-tension cable conditions, and conditions concealed by finishes, landscaping, or structures are outside the scope of this inspection. This report reflects conditions observable at the time of inspection and does not predict future foundation movement.',
       'Pier-less Foundation Services LLC shall not be liable for any costs, damages, or losses arising from reliance on this report beyond the fee paid for this inspection. This report is prepared for the exclusive use of the named client and is not transferable without written consent.'],
     care:[
@@ -1675,7 +1685,7 @@ async function sheet(W){
  const head=(t,x,y,w)=>{T(t,x,y,9,700);line(x,y+4,x+w,y+4);return y+16};
  const facts=(x,y,w)=>{y=head('Survey at a glance',x,y,w);const rows=st?[['Highest',fmt(st.hi.v)+' in, '+where(st.hi)],['Lowest',fmt(st.lo.v)+' in, '+where(st.lo)],['Total differential','approx. '+st.total.toFixed(1)+' in'],...(st.ft?[['Distance between','approx. '+st.ft+' ft']]:[])]:[];rows.forEach(([a,b])=>{T(a,x,y,8,500,'#5B6673');T(b,x+w,y,8,700,NAVY,'right');line(x,y+4.5,x+w,y+4.5,.35,'#8A97A8');y+=14.5});return y+8};
  const key=(x,y,w)=>{if(!s.opt.color||!surf)return y;y=head('Elevation in inches',x,y,w);const a=Math.round(vmax*10),b=Math.round(vmin*10),n=a-b+1,two=n>13,hh=n>26?9:11.5,per=two?Math.ceil(n/2):n;for(let i=0;i<n;i++){const v=(a-i)/10,cx=x+(two&&i>=per?w/2:0),cy=y-7+(i%per)*hh;g.fillStyle=css(v);g.fillRect(cx,cy,26,hh);g.strokeStyle=NAVY;g.lineWidth=.5;g.strokeRect(cx,cy,26,hh);T(v===0?(two?'0.0':'0.0, level with reference'):fmt(v)+(i?'':' in'),cx+33,cy+hh/2+2.8,7.8,400,'#1F2933')}return y+per*hh+12};
- const notes=(x,y,w)=>{y=head('General notes',x,y,w);const n=[R?'Values are elevations in inches relative to the reference point, shown as a quartered circle and set at 0.0.':'Values are relative elevations in inches.','Values carry a practical tolerance of about a tenth of an inch.'];if(surf&&(s.opt.color||s.opt.lines))n.push('Color and contours are computed from the values and are estimates wherever none was recorded. Contour interval is 0.1 inch.');if(s.opt.color)n.push('Colors follow a fixed scale that is the same on every '+co.short+' survey.');if(s.opt.arrows)n.push('Arrows point in the direction the surface falls.');if(G&&!gmap)n.push('The garage is not mapped because too few points were recorded there.');n.push('Layout and distances are approximate. No dimension is to be taken from this drawing.','This survey records relative elevations at the time of inspection. It is not a structural engineering survey and offers no engineering opinion.');n.forEach((t,i)=>{T(i+1+'.',x,y,7.4,700);y=wrap(t,x+12,y,w-12,7.4,9.6)+2.6});return y};
+ const notes=(x,y,w)=>{y=head('General notes',x,y,w);const n=[R?'Values are elevations in inches relative to the reference point, shown as a quartered circle and set at 0.0.':'Values are relative elevations in inches.','Values carry a practical tolerance of about a tenth of an inch.'];if(surf&&(s.opt.color||s.opt.lines))n.push('Color and contours are computed from the values and are estimates wherever none was recorded. Contour interval is 0.1 inch.');if(s.opt.color)n.push('Colors follow a fixed scale that is the same on every '+co.short+' survey.');if(s.opt.arrows)n.push('Arrows point in the direction the surface falls.');if(G&&!gmap)n.push('The garage is not mapped because too few points were recorded there.');n.push('This survey is a sampling taken at selected points. The entire foundation was not measured.','Values describe the time of the survey only. They change as the soil gains and loses moisture.','All values, layout and distances are approximate. No dimension is to be taken from this drawing.','This is not a structural engineering survey and offers no engineering opinion.');n.forEach((t,i)=>{T(i+1+'.',x,y,7.4,700);y=wrap(t,x+12,y,w-12,7.4,9.6)+2.6});return y};
  if(wide){const w=162,y=462;facts(46,y,w);key(225,y,w);notes(404,y,w)}else{let y=facts(396,58,172);y=key(396,y,172);notes(396,y,172)}
  // title block
  const ty=690;line(25.5,ty,586.5,ty,1.6);line(25.5,ty-3.5,586.5,ty-3.5,2,co.accent);const vx=[102,240,390];vx.forEach(x=>line(x,ty,x,766.5));
@@ -1709,7 +1719,7 @@ async function dxf(){
  if(s.ref){const p=F(...s.ref);ci('REFERENCE',p,h*.8);tx('REFERENCE','REF 0.0',p[0]+h,p[1]-h*1.3)}
  s.trees.forEach((t,i)=>{const p=F(t.x,t.y),n=treeInfo(t);ci('TREES',p,h*1.6);if(n.q)ln('TREES',p,F(...n.q));tx('TREES','T'+(i+1)+(n.ft?', approx. '+n.ft+' ft':''),p[0]-h,p[1]+h*2)});
  tx('NOTES','FRONT OF STRUCTURE',W/2-h*7,-h*3);
- ['ELEVATION SURVEY',CO[s.co].name,s.addr,s.date&&'Date of survey: '+s.date,'Drawn in feet. Readings and contour values are in inches, relative to '+(s.ref?'the reference point at 0.0.':'one another.'),'Contours are computed from the readings, 0.1 inch apart, and are estimates wherever none was recorded.','Layout and distances are approximate. No dimension is to be taken from this drawing.','This is not a structural engineering survey and offers no engineering opinion.'].filter(Boolean).forEach((t,i)=>tx('NOTES',t,0,-h*(6+i*1.8)));
+ ['ELEVATION SURVEY',CO[s.co].name,s.addr,s.date&&'Date of survey: '+s.date,'Drawn in feet. Readings and contour values are in inches, relative to '+(s.ref?'the reference point at 0.0.':'one another.'),'Contours are computed from the readings, 0.1 inch apart, and are estimates wherever none was recorded.','This survey is a sampling taken at selected points. The entire foundation was not measured.','Values describe the time of the survey only. They change as the soil gains and loses moisture.','All values, layout and distances are approximate. No dimension is to be taken from this drawing.','This is not a structural engineering survey and offers no engineering opinion.'].filter(Boolean).forEach((t,i)=>tx('NOTES',t,0,-h*(6+i*1.8)));
  e(0,'ENDSEC',0,'EOF');return new Blob([o.join('\r\n')+'\r\n'],{type:'application/dxf'})}
 
 /* ---------- the picture ---------- */
