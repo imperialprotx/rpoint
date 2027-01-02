@@ -1,7 +1,0 @@
-{
-  "name": "soil",
-  "main": "engine.mjs",
-  "compatibility_date": "2026-12-01",
-  "kv_namespaces": [{ "binding": "SOIL", "id": "" }],
-  "ratelimits": [{ "name": "LIMIT", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } }]
-}

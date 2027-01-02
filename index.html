@@ -264,6 +264,7 @@ textarea{resize:none;line-height:1.6}
 .ckp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
 .ckp label{font-size:13px;font-weight:600;color:var(--g600)}.ckp input{margin-top:4px}
 .ckpic{width:100%;max-height:240px;object-fit:contain;background:var(--g100);border-radius:8px;display:block;margin-bottom:10px}
+.soilr{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:15px;line-height:1.4}.soilr span{color:var(--g600)}.soilr b{text-align:right}
 .cklink{border:0;background:none;color:var(--pick);font:700 14px inherit;font-family:inherit;min-height:44px;padding:0;text-decoration:underline;cursor:pointer}
 /* Opinion only: the four steps an opinion needs, and nothing about the client */
 body:not(.only) .onlyon,body.only .notonly,body.only #elevmapcard,body.only #st2::before{display:none!important}
@@ -387,6 +388,8 @@ body:not(.only) .onlyon,body.only .notonly,body.only #elevmapcard,body.only #st2
     <div id="foundhome"></div><div class="field" id="foundfld"><label class="flbl" for="ffound">Foundation Type</label><select id="ffound"><option value="">Select type</option><option>Slab on Ground / Post-Tension Cable</option><option>Slab on Ground / Conventional Reinforced</option><option>Pier &amp; Beam</option><option>Slab on Ground / Type Unknown</option></select></div>
     <div class="field" style="margin-bottom:0"><label class="flbl">PVR Zone</label><input type="text" id="fpvr" placeholder="Auto-filled from zip or enter manually"><div class="ibox" style="margin-top:8px">PVR auto-suggests from the zip code in the address above. Confirm or adjust as needed.</div></div>
   </div>
+  <div class="gap"></div>
+  <div data-ck="soil"></div>
 </div>
 
 <!-- S2 ELEVATION -->
@@ -498,7 +501,8 @@ body:not(.only) .onlyon,body.only .notonly,body.only #elevmapcard,body.only #st2
   <div class="rvblock"><div class="rvlbl">Approximate Total Differential</div><div class="rvval" id="rvdiff">--</div><div class="rvsub" id="rvecls"></div></div>
   <div class="rvblock"><div class="rvlbl">Movement Observed</div><div class="rvval" id="rvfu">--</div></div>
   <div class="rvblock"><div class="rvlbl">Prior Foundation Repair</div><div class="rvval" id="rvpr">--</div><div class="rvsub" id="rvprsub"></div></div>
-  <div class="rvblock" style="border-bottom:none"><div class="rvlbl">PVR Zone</div><div class="rvval" id="rvpvr">--</div></div>
+  <div class="rvblock"><div class="rvlbl">Soil Data</div><div class="rvval" id="rvsoil">--</div></div>
+  <div class="rvblock" style="border-bottom:none"><div class="rvlbl">Approximate PVR</div><div class="rvval" id="rvpvr">--</div></div>
   <button class="genbtn" onclick="doGen()">Generate Report</button>
   <div style="margin:0 16px 16px">
     <div class="flbl" style="margin-bottom:10px">Export One Part</div>
@@ -507,6 +511,7 @@ body:not(.only) .onlyon,body.only .notonly,body.only #elevmapcard,body.only #st2
       <button type="button" class="ckc" onclick="doPart('opinion')">Opinion only</button>
       <button type="button" class="ckc" id="partboth" onclick="doPart('opinion+survey')">Opinion and survey</button>
       <button type="button" class="ckc" id="partphotos" onclick="doPart('photos')">Photos only</button>
+      <button type="button" class="ckc" id="partsoil" onclick="doPart('soil')">Soil only</button>
       <button type="button" class="ckc" id="partcopy" onclick="copyPart(this)">Copy opinion text</button>
       <button type="button" class="ckc" id="partobs" onclick="copyPart(this,true)">Copy observations</button>
     </div>
@@ -794,7 +799,7 @@ function lookUp(text){
     hits.forEach(function(h){
       var b=document.createElement('button'); b.type='button'; b.className='jrow'; b.setAttribute('role','option');
       [['jtit',h.t]].concat(h.no?[['jsub','The street is on the list, but this house number is not. Check it.']]:[]).forEach(function(x){ var d=document.createElement('div'); d.className=x[0]; d.textContent=x[1]; b.appendChild(d); });
-      b.onclick=function(){ var f=document.getElementById('faddr'); lookRun++; f.value=h.t; box.textContent=''; chkPVR(h.t); changed({type:'ck',target:f}); };
+      b.onclick=function(){ var f=document.getElementById('faddr'); lookRun++; f.value=h.t; box.textContent=''; chkPVR(h.t); soilRun(); changed({type:'ck',target:f}); };
       box.appendChild(b);
     });
   },function(){ if(me===lookRun) box.textContent=''; });
@@ -852,7 +857,7 @@ var OUTSIDE=['Stair step brick cracks','Vertical brick cracks','Expansion joint 
 var LIMITS=['Furniture','Floor coverings','Vegetation at slab','Locked room','Recent paint or repairs'];
 var REPAIR=['None observed','Observed','Reported by owner','Documents provided'];
 var DEG=['Minor','Moderate','Significant'];
-function blankCk(){ return {kind:'Homeowner',hw:'',lw:'',move:[],main:'',slope:'',slopeAt:'',repair:'',repairAt:'',repairEv:[],repairNote:'',trees:[],site:[],limits:[],distress:{},lev:'',notes:'',edit:null,base:'',drawn:false}; }
+function blankCk(){ return {kind:'Homeowner',hw:'',lw:'',move:[],main:'',slope:'',slopeAt:'',repair:'',repairAt:'',repairEv:[],repairNote:'',soil:'Leave out',soilAt:'',soilData:null,soilErr:'',soilEdit:null,trees:[],site:[],limits:[],distress:{},lev:'',notes:'',edit:null,base:'',drawn:false}; }
 var ck=blankCk();
 
 function low(t){ return t.toLowerCase(); }
@@ -884,6 +889,7 @@ var CKV={
       '<div class="cks">'+seen.map(function(x){return chip('p.cap.'+i,x,p.cap===x);}).join('')+'<button type="button" class="ckc" data-act="drop" data-i="'+i+'">Remove photo</button></div></div>'; }).join('');
   },
   kind:function(){ return chips('kind',KINDS,ck.kind); },
+  soil:soilCard,
   hw:function(){ return nine('hw',ck.hw); },
   lw:function(){ return nine('lw',ck.lw); },
   seen:function(){
@@ -1004,6 +1010,9 @@ document.querySelector('.scroll').addEventListener('click',function(e){
     if(act==='copy'){ var hand=function(){ ta.focus(); ta.select(); b.textContent='Selected. Use Copy on your phone'; }; if(navigator.clipboard) navigator.clipboard.writeText(ta.value).then(function(){b.textContent='Copied';},hand); else hand(); return; }
     if(act==='own'){ if(ta.value.trim()&&!confirm('Clear this text and write your own? You can rebuild it from the answers later.')) return; ck.edit=''; ck.base=''; opinionApproved=false; }
     if(act==='drop'){ if(!confirm('Remove this photo from the report?')) return; fileData.pics.splice(+b.dataset.i,1); document.getElementById('picmsg').textContent=''; }
+    if(act==='soilgo'){ soilRun(true); return; }
+    if(act==='soilredo') ck.soilEdit=null;
+    if(act==='soilcopy'){ navigator.clipboard.writeText(soilCopy()).then(function(){b.textContent='Copied';},function(){b.textContent='Could not copy';}); return; }
     if(act==='redo'){ ck.edit=null; opinionApproved=false; }
   } else {
     var q=k.split('.'), t=q[0]==='t'?ck.trees[q[2]]:q[0]==='p'?fileData.pics[q[2]]:null;
@@ -1016,7 +1025,7 @@ document.querySelector('.scroll').addEventListener('click',function(e){
       if(ck.move.length===1) ck.main=ck.move[0]; else if(ck.move.length===2&&ck.move[1]===v||ck.move.indexOf(ck.main)<0) ck.main='';
     }
     else if(Array.isArray(ck[k])) flip(ck[k],v);
-    else ck[k]=ck[k]===v&&k!=='kind'&&k!=='main'?'':v;
+    else ck[k]=ck[k]===v&&k!=='kind'&&k!=='main'&&k!=='soil'?'':v;
   }
   drawCk(host); if(host==='seen'&&fileData.pics.length) drawCk('pics'); if(act==='own') document.getElementById('opinionta').focus();
   changed({type:'ck',target:document.body});
@@ -1071,11 +1080,13 @@ function fillReview(){
   document.getElementById('rvfu').textContent=moves.join(', ')||'--';
   document.getElementById('rvpr').textContent=ck.repair||'--';
   document.getElementById('rvprsub').textContent=ck.repair&&ck.repair!=='None observed'?ck.repairAt:'';
-  document.getElementById('rvpvr').textContent=document.getElementById('fpvr').value||'--';
+  document.getElementById('rvpvr').textContent=soilPvr()||document.getElementById('fpvr').value||'--';
   if(em) document.getElementById('emailtolbl').textContent='To: '+em;
   if(ph) document.getElementById('texttolbl').textContent='To: '+ph;
   document.getElementById('partsurvey').style.display=st.needsElev?'':'none';
   document.getElementById('partboth').style.display=st.needsElev?'':'none';
+  document.getElementById('partsoil').style.display=ck.soil!=='Leave out'&&soilOk()?'':'none';
+  document.getElementById('rvsoil').textContent=ck.soil+(ck.soil!=='Leave out'&&!soilOk()?', but no soil data was found':'');
   document.getElementById('partobs').textContent='Copy observations';
   document.getElementById('partphotos').style.display=fileData.pics.length?'':'none';
   document.getElementById('partcopy').textContent=ck.kind==='TREC'?'Copy TREC foundation text':'Copy opinion text';
@@ -1125,11 +1136,16 @@ function approved(){
   syncOpinion(); if(opinionApproved) return true;
   alert('Please read and approve the opinion in Step 6 first.'); go(5); return false;
 }
-function doGen(){ if(!noReport()&&approved()) openReport(); }
+function doGen(){
+  if(noReport()||!approved()) return;
+  if(ck.soil==='In the report'&&!soilOk()&&!confirm('There is no soil data for this address, so the report will leave it out. Generate it anyway?')) return;
+  openReport();
+}
 // One part of the report as its own sheets, without the cover.
 function doPart(part){
   if(noReport()) return;
   var r=levels(), has=function(x){return part.split('+').indexOf(x)>-1;};
+  if(part==='soil'){ if(soilOk()) openReport(part); else { alert('There is no soil data for this address yet. See Step 2.'); go(1); } return; }
   if(part!=='opinion'&&unseen()){ approved(); return; }
   if(has('survey')&&(!r||r.bad||!ck.hw||!ck.lw)){ alert('The survey needs both readings, with the right plus and minus signs, and where each one is.'); go(2); return; }
   if(has('opinion')&&!approved()) return;
@@ -1168,6 +1184,78 @@ function openReport(part){
 
 function esc(s){return s?String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'):''}
 
+// ── SOIL ──────────────────────────────────────────────
+// USDA's record for the address, from our own soil engine (soil/engine.mjs). Inspectors can change the wording, never the numbers.
+// The data belongs to one address. Once the address changes it no longer counts.
+function soilAddr(){ return $('faddr').value.trim(); }
+function soilOk(){ return !!(ck.soilData&&ck.soilData.soils&&ck.soilData.soils.length&&ck.soilAt===soilAddr()); }
+function soilRun(force){
+  var a=soilAddr(), mine=ck, full=/^\d+\w?\s+\S.*\b7\d{4}(-\d{4})?$/.test(a);
+  if(onlyOpinion()||!/^http/.test(location.protocol)||!a||(!force&&(!full||(a===ck.soilAt&&(ck.soilData||ck.soilErr!=='working'))))){ drawCk('soil'); return; }
+  ck.soilAt=a; ck.soilData=null; ck.soilEdit=null; ck.soilErr='working'; drawCk('soil');
+  var done=function(d,err){ if(ck!==mine||ck.soilAt!==a) return; ck.soilData=d; ck.soilErr=err; drawCk('soil'); if(S===6) fillReview(); if(touched) changed({type:'ck',target:document.body}); };
+  fetch('/api/soil',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:a})})
+    .then(function(r){ return r.json().then(function(d){ if(r.ok) done(d,''); else done(null,d.error||'down'); }); }).catch(function(){ done(null,'offline'); });
+}
+function pvrSpan(q){ var a=q.average.toFixed(1), b=q.dry.toFixed(1); return 'approx. '+(a===b?a:a+' to '+b)+' inches'; }
+function soilRise(s){ return s.pvr?pvrSpan(s.pvr.carried||s.pvr.recorded):'Not available'; }
+function soilDepth(s){ return s.pvr&&s.pvr.carried?'to 15 feet':s.rockAt!==null?'to rock near '+s.rockAt+' inches':'to '+(s.pvr?s.pvr.recorded.depthFeet:5)+' feet'; }
+function soilPvr(){ return ck.soil==='In the report'&&soilOk()&&ck.soilData.soils[0].pvr?soilRise(ck.soilData.soils[0]):''; }
+function soilDate(d){ return new Date(d+'T12:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}); }
+function deepIn(n){ return n<24?n+' inches':Math.round(n/12)+' feet'; }
+function soilText(){
+  var d=ck.soilData, L=d.soils, a=L[0], R=['Low','Moderate','High','Very High'], p=[];
+  var does={Low:'changes size very little between wet and dry seasons.',Moderate:'swells when wet and shrinks when dry. A slab can move some with the seasons.',High:'swells and shrinks enough to move a slab. Trees, drainage and watering make a real difference.','Very High':'changes size the most between wet and dry seasons. Keeping moisture even around the whole home matters most here.'};
+  if(L.length>1) p.push('More than one soil is mapped together here, and USDA does not say which one is under the home. '+L.map(function(s){return s.name+' makes up about '+s.percent+' percent'+(s.ratingAverage?' and is rated '+s.ratingAverage:'');}).join('. ')+'.');
+  if(a.ratingAverage) p.push((L.length>1?'The main soil, '+a.name+',':'The soil mapped here, '+a.name+', is rated '+a.ratingAverage+' for shrink and swell. It')+' '+does[a.ratingAverage]);
+  else p.push('No shrink and swell rating is given for '+a.name+' soil, because '+(a.doubt?'the USDA shrink and swell number does not agree with the amount of clay recorded.':'the USDA record is not complete.'));
+  if(a.ratingAverage&&R.indexOf(a.ratingStrongest)>R.indexOf(a.ratingAverage)) p[p.length-1]+=' A more expansive layer starts at about '+deepIn(a.strongestAt.top)+'.';
+  p.push('This describes the ground in the area, not the condition of the foundation.');
+  return p.join('\n\n');
+}
+function soilWords(){ return ck.soilEdit!==null?ck.soilEdit:soilText(); }
+function soilRows(){
+  var L=ck.soilData.soils, f=function(t,g){return [t].concat(L.map(g));};
+  return [f('Share of the mapped area',function(s){return 'approx. '+s.percent+' percent';}),f('Shrink and swell rating',function(s){return s.ratingAverage||'No rating';}),
+    f('Linear extensibility, top '+(L[0].averagedTo>=59?'5 feet':L[0].averagedTo+' inches'),function(s){return s.lepAverage===null||s.doubt?'Not available':'approx. '+s.lepAverage+' percent';}),
+    f('Clay layer',function(s){return s.clay?(s.clay.starts?'From about '+deepIn(s.clay.starts):'From the surface')+(s.clay.toEndOfRecord?' to the end of the record, '+(s.clay.ends/12).toFixed(1)+' feet':' to about '+deepIn(s.clay.ends)):'None recorded';}),
+    f('Potential vertical rise (PVR)',function(s){return s.pvr?soilRise(s)+', '+soilDepth(s):'Not available';})];
+}
+function soilSource(){
+  var d=ck.soilData, carried=d.soils.some(function(s){return s.pvr&&s.pvr.carried;});
+  return ['All values are approximate. They come from general soil survey data mapped for the area. No boring was taken and no soil was tested at this property.'+(d.unrated.length?' About '+d.unrated.reduce(function(t,u){return t+u.percent;},0)+' percent of the mapped area has no soil data ('+d.unrated.map(function(u){return low(u.name);}).join(', ')+').':''),
+    'PVR was calculated by the TxDOT Tex-124-E method. The range runs from soil at average moisture to soil that starts out dry.'+(carried?' USDA records stop near 6 or 7 feet, so the deepest soil recorded is assumed to continue to 15 feet.':'')+' It does not include the weight of the structure, trees, plumbing leaks or drainage.',
+    'Source: USDA NRCS Soil Survey, '+d.area+', map unit '+d.mukey+', '+d.mapUnit+'. Retrieved '+soilDate(d.retrieved)+'.'];
+}
+function soilSheet(table){
+  var e=function(r){return r.map(esc);}, L=ck.soilData.soils;
+  return '<h3>Mapped soil</h3>'+table([''].concat(L.map(function(s){return esc(s.name);})),soilRows().map(e)).replace('<table>','<table class="sl">')+
+    '<h3>What this means</h3>'+soilWords().split(/\n\s*\n/).filter(function(x){return x.trim();}).map(function(x){return '<p>'+esc(x.trim()).replace(/\n/g,'<br>')+'</p>';}).join('')+
+    L.slice(0,1).map(function(s){return '<h3>'+esc(s.name)+' by depth</h3>'+table(['Depth','Linear extensibility','Clay','Liquid limit','Plasticity index'],s.layers.filter(function(h){return h.clay!==null||h.lep!==null;}).map(function(h){var n=function(x,u){return x===null?'&nbsp;':x+(u||'');};return [h.top+' to '+h.bottom+' inches',s.doubt?'Not used':n(h.lep,' percent'),n(h.clay,' percent'),n(h.ll),n(h.pi)];}));}).join('')+
+    soilSource().map(function(x){return '<p class="fr">'+esc(x)+'</p>';}).join('');
+}
+function soilCopy(){ return 'Site Soil Conditions\n\n'+ck.soilData.soils.map(function(s,i){return s.name+'\n'+soilRows().map(function(r){return r[0]+': '+r[i+1];}).join('\n');}).join('\n\n')+'\n\n'+soilWords()+'\n\n'+soilSource().join('\n'); }
+function soilCard(){
+  if(!COMPANIES) return '';   // the first draw runs before the companies are set up; the page draws it again below
+  var d=ck.soilAt===soilAddr()?ck.soilData:null, err=ck.soilAt===soilAddr()?ck.soilErr:'', again='<button type="button" class="cklink" data-act="soilgo">Look up the soil</button>', h='';
+  var why={address:'Enter the full street address with the zip code.',need_zip:'This street is in more than one town. Add the zip code.',address_not_found:'This address is not on the state list. Check the spelling and zip code.',lookup_down:'The state address list is not answering.',usda_down:'USDA is not answering. It goes offline most nights from about 1 to 3 AM.',slow_down:'Too many lookups at once. Wait a minute.',offline:'No connection.'};
+  if(err==='working') h='<div class="ibox" role="status">Looking up the soil. This can take 20 seconds, and you can keep working.</div>';
+  else if(err) h='<div class="ibox amb">'+(why[err]||'The soil lookup did not work.')+' The report can still be finished without it. '+again+'</div>';
+  else if(!d) h='<div class="ibox">The soil is looked up once the address has a zip code. '+again+'</div>';
+  else if(!soilOk()) h='<div class="ibox amb">USDA has limited data for this exact spot'+(d.mapUnit?', mapped as '+esc(d.mapUnit):'')+'. There are no soil numbers, so nothing goes in the report.'+(d.nearby&&d.nearby.length?' Mapped nearby, for your information only: '+esc(andList(d.nearby.slice(0,3).map(function(n){return n.soils[0].name+(n.soils[0].ratingAverage?' ('+n.soils[0].ratingAverage+')':'');})))+'.':'')+'</div>';
+  else {
+    h=d.soils.map(function(s){ var n=s.nrcs&&s.nrcs.withoutBasement;
+      return '<div class="ckd"><h3>'+esc(s.name)+', about '+s.percent+'% of the area</h3><div class="soilr"><span>Shrink and swell</span><b>'+(s.ratingAverage||'No rating')+'</b><span>PVR '+soilDepth(s)+'</span><b>'+soilRise(s)+'</b>'+(n?'<span>USDA lists it as a building limit</span><b>'+(n.reasons.indexOf('Shrink-swell')>-1?'Yes':'No')+'</b>':'')+'</div>'+
+        (s.doubt?'<div class="ibox amb">USDA\'s shrink and swell number looks wrong for this much clay, so no rating is given.'+(s.elsewhere&&s.elsewhere.length?' Its other '+esc(s.name)+' records in this county rate '+esc(andList(s.elsewhere.map(function(x){return x.ratingAverage;}).filter(function(x,i,a){return a.indexOf(x)===i;})))+'.':'')+'</div>':'')+'</div>'; }).join('')+
+      (d.at&&d.at.placed==='street'?'<div class="ibox amb">The exact home was not on the state list, so this spot is estimated along the street.</div>':'')+
+      '<div class="ckh">Wording</div><div class="cksub">You can change the words. The USDA numbers stay as they are.</div><textarea data-in="soilEdit" data-nosave rows="8" aria-label="Soil wording">'+esc(soilWords())+'</textarea>'+
+      '<div class="cks" style="margin-top:10px"><button type="button" class="ckc" data-act="soilcopy">Copy the soil text</button>'+(ck.soilEdit!==null?'<button type="button" class="ckc" data-act="soilredo">Undo my wording</button>':'')+'</div>';
+  }
+  return '<div class="card"><span class="flbl">Include soil data</span>'+(COMPANIES[company].report?chips('soil',['Leave out','In the report','Separate sheet'],ck.soil):'<div class="cksub">The '+COMPANIES[company].name+' report is not in R Point yet. You can copy the text for now.</div>')+'<div style="height:10px"></div>'+h+'</div>';
+}
+$('faddr').addEventListener('change',function(){ soilRun(); });
+$('faddr').addEventListener('input',function(){ if(ck.soilAt) drawCk('soil'); });
+
 // ── REPORT ────────────────────────────────────────────
 // A plan set: navy cover, white sheets inside. A sheet that runs over first steps its type down, then continues on another sheet.
 var REPORT_CSS='@page{size:letter;margin:0}*{box-sizing:border-box;margin:0;padding:0}:root{--navy:#012650;--hot:#21C3FC;--d:"Bebas Neue","Arial Narrow",Impact,sans-serif;--s:"Playfair Display",Georgia,serif}'+
@@ -1182,7 +1270,7 @@ var REPORT_CSS='@page{size:letter;margin:0}*{box-sizing:border-box;margin:0;padd
 '.box{border:1.3px solid var(--navy);padding:.14in .17in;margin-top:.16in}.box b{color:var(--navy);display:block;margin-bottom:.04in;font-size:calc(10.6pt*var(--k))}.box p{font-size:calc(9.8pt*var(--k))}.two{display:grid;grid-template-columns:1fr 1fr;gap:.16in;margin-top:.16in}.two .box{margin:0}'+
 '.sg{display:flex;border:1.3px solid var(--navy);margin-top:.2in}.sg>div{flex:1;padding:.08in .13in;border-left:.7px solid var(--navy);font-size:9.6pt}.sg>div:first-child{border:0;flex:1.5}.sg b{display:block;color:var(--navy);margin-top:.03in}.sg .nm{font-family:var(--s);font-size:15pt;font-weight:400}'+
 '.pr{display:grid;grid-template-columns:1fr 1fr;gap:.18in;margin-bottom:.12in}figure img{display:block;width:100%;height:2.35in;object-fit:contain;background:#EEF2F7;border:1px solid var(--navy)}figcaption{font-size:9pt;line-height:1.35;padding-top:.04in}figcaption b{color:var(--navy)}'+
-'.sv{display:block;margin:0 auto;max-width:100%;max-height:8.35in}.pt .sv{max-height:6.95in}.sv.up{max-height:5.6in;border:1px solid var(--navy)}.pt .sv.up{max-height:4.4in}.fr{font-size:8.6pt;color:#5B6673;margin-top:.1in}'+
+'.sv{display:block;margin:0 auto;max-width:100%;max-height:8.35in}.pt .sv{max-height:6.95in}.sv.up{max-height:5.6in;border:1px solid var(--navy)}.pt .sv.up{max-height:4.4in}.ct .sl th:nth-child(2):not(:last-child){width:auto}.fr{font-size:8.6pt;color:#5B6673;margin-top:.1in}'+
 '.cover{background:var(--navy);color:#fff}.cover>svg{position:absolute;left:0;top:0;width:100%;height:100%;opacity:.3}.cover .bd{border:1.2px solid #7F9DBD}.cover .ct{bottom:.95in}.cover .hd{display:flex;justify-content:space-between;align-items:flex-start}.ti{font-family:var(--d);font-size:56pt;line-height:.9}.ti i{font-style:normal;color:var(--hot)}.cover .hd img{height:1.5in;filter:brightness(0) invert(1)}'+
 '.ad{font-family:var(--s);font-size:17pt;line-height:1.3;margin-top:.17in;padding-top:.15in;border-top:2.2px solid var(--hot)}.ph{display:block;width:100%;height:4in;object-fit:cover;border:1.2px solid #C9D8EA;margin-top:.17in}.cover .cv{display:grid;grid-template-columns:1fr 1fr;gap:.35in;margin-top:.22in}.cover h3{color:var(--hot);border-color:#7F9DBD;margin-top:0;font-size:10pt}.cover table{border:0}.cover td{border-left:0;border-bottom:.6px solid #4F719A;font-size:9pt;padding:.05in .06in .05in 0}.cover .ct td:first-child{color:#C9D8EA;width:1.15in}.cover .ct .ix td:first-child{width:.45in}'+
 '.ft{position:absolute;left:.55in;right:.55in;bottom:.46in;border-top:.8px solid #7F9DBD;padding-top:.09in;display:flex;justify-content:space-between;align-items:baseline;font-size:8.4pt;color:#C9D8EA}.ft b{font-family:var(--d);font-weight:400;font-size:15pt;color:#fff}';
@@ -1262,6 +1350,7 @@ function buildReport(part){
       (st.needsElev?' The elevation readings may reflect the repair work as well as the soil.':'')+'</p><p>'+(papers?'Repair work may also exist in areas other than those noted.':'The extent, method and date of the work are unknown, and it may exist in areas other than those noted.')+' This report does not evaluate any previous repair work and offers no opinion on its adequacy or performance.</p></div>';
   }
   S.push(['Field Observations',o]);
+  if(soilOk()&&(part==='soil'||ck.soil==='In the report')) S.push(['Site Soil Conditions',soilSheet(table)]);
 
   // photographs, two to a row
   if(fileData.pics.length){
@@ -1280,7 +1369,7 @@ function buildReport(part){
 
   if(part){
     var who='<div class="sg" style="margin:0 0 .16in"><div><span class="l">Client</span><b>'+(v('fclnt')||'&nbsp;')+'</b></div><div><span class="l">Inspector</span><b>'+esc(st.iname)+'</b></div><div><span class="l">Date of inspection</span><b>'+date+'</b></div></div>';
-    var names={survey:'Elevation Survey',opinion:'Observations and Professional Opinion',observations:'Field Observations',photos:'Photographs'}, want=part.split('+').map(function(x){return names[x];});
+    var names={survey:'Elevation Survey',opinion:'Observations and Professional Opinion',observations:'Field Observations',photos:'Photographs',soil:'Site Soil Conditions'}, want=part.split('+').map(function(x){return names[x];});
     S=S.filter(function(s){return want.indexOf(s[0])>-1;});
     S.forEach(function(s){
       if(s[0]!==names.opinion) s[1]=who+s[1];
@@ -1288,10 +1377,10 @@ function buildReport(part){
       if(s[0]===names.survey) s[1]+='<p class="fr">'+scope[2]+'</p>';
     });
   }
-  var info=[['Client',v('fclnt')],['Date',date],['Inspection',esc(st.tlabel)],['Year built',v('fyear')],['Square footage',v('fsqft')],['Stories',v('fstories').replace(/ Story$/,'')],['Foundation',v('ffound')],['Estimated PVR',v('fpvr')]].filter(function(x){return x[1];});
+  var info=[['Client',v('fclnt')],['Date',date],['Inspection',esc(st.tlabel)],['Year built',v('fyear')],['Square footage',v('fsqft')],['Stories',v('fstories').replace(/ Story$/,'')],['Foundation',v('ffound')],['Approximate PVR',esc(soilPvr())||v('fpvr')]].filter(function(x){return x[1];});
   var wm='<svg viewBox="0 0 800 1035" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#5F86B3" stroke-width="1">'+topoLines()+'</svg>';
   var foot=function(t){return '<div class="tb"><div><img src="'+logo+'" alt=""></div><div><b>'+esc(C.legal)+'</b><br>Fort Bend and Greater Houston<br>'+C.site+'</div><div><span class="l">Project</span><br><b>'+addr+'</b></div><div><span class="l">Sheet title</span><span class="tt">'+t+'</span></div><div class="c"><span class="l">Sheet</span><span class="sn"></span><span class="l of"></span></div></div>';};
-  var title={survey:'Elevation Survey',opinion:'Foundation Opinion','opinion+survey':'Foundation Opinion and Elevation Survey',photos:'Photographs'}[part]||'Foundation Inspection Report';
+  var title={survey:'Elevation Survey',opinion:'Foundation Opinion','opinion+survey':'Foundation Opinion and Elevation Survey',photos:'Photographs',soil:'Site Soil Conditions'}[part]||'Foundation Inspection Report';
   return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=836"><title>'+title+', '+addr+'</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;600;700&family=Playfair+Display&display=swap"><style>'+REPORT_CSS+'</style></head><body'+(part?' class="pt"':'')+'>'+
     (part?'':'<section class="pg cover">'+wm+'<div class="bd"></div><div class="ct"><div class="hd"><div class="ti">Foundation<br>Inspection <i>Report</i></div><img src="'+logo+'" alt="'+esc(C.full)+'"></div><div class="ad">'+addr+'</div>'+(isImg(fileData.cov)?'<img class="ph" src="'+fileData.cov+'">':'')+
       '<div class="cv"><div><h3>Project data</h3><table>'+info.map(function(x){return '<tr><td>'+x[0]+'</td><td>'+x[1]+'</td></tr>';}).join('')+'</table></div><div><h3>Sheet index</h3><table class="ix"></table></div></div></div><div class="ft"><b>'+C.tagline+'</b><span>'+esc(C.legal)+'</span><span>'+C.site+'</span></div></section>')+
@@ -1461,7 +1550,7 @@ function fillFromJob(){
   if(job.serviceType==='levelb') pickT(0,'Level B',true);
   else if(job.serviceType==='commercial') pickT(5,'Commercial Evaluation',true);
   else note.push(job.serviceType==='sewer'?'This is a sewer scope job, and R Point has no sewer report. Choose an inspection type only if a foundation report is needed.':'Please choose the inspection type.');
-  jobMsg(note.join(' '));
+  jobMsg(note.join(' ')); soilRun();
 }
 
 // ── SAVED REPORTS ─────────────────────────────────────
@@ -1526,6 +1615,7 @@ function restoreDraft(d){
     showElev();
     go(d.step||0);
   } finally { restoring=false; }
+  soilRun();
 }
 
 function loadJob(id){
@@ -1562,7 +1652,7 @@ function deleteMine(){
     .then(function(){ try{localStorage.removeItem('rp_open_'+company);}catch(e){} location.href='?company='+company; },function(){ touched=true; alert('This phone could not delete the job. Try again.'); });
 }
 Object.keys(COMPANIES).forEach(function(c){ $('fco').add(new Option(COMPANIES[c].name,c)); });
-$('fco').value=company;
+$('fco').value=company; drawCk('soil');
 $('bby').textContent=COMPANIES[company].name; $('cofoot').textContent='This report goes out as '+COMPANIES[company].full+'.';
 if(query.get('job')&&!isMine(query.get('job'))) loadJob(query.get('job')); else loadMine(query.get('job'));
 </script>
