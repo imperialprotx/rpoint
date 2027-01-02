@@ -4,3 +4,7 @@
 !addr/*.json
 !apple-touch-icon.png
 !icon-32.png
+!trec/
+!trec/rei-7-6.pdf
+!trec/rei-7-6.json
+!trec/pdf-lib.min.js

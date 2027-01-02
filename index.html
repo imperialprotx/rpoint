@@ -516,6 +516,7 @@ body:not(.only) .onlyon,body.only .notonly,body.only #elevmapcard,body.only #st2
       <button type="button" class="ckc" id="partobs" onclick="copyPart(this,true)">Copy observations</button>
     </div>
   </div>
+  <div style="margin:0 16px 16px" data-ck="trec"></div>
   <div style="margin:0 16px 16px">
     <div class="flbl" style="margin-bottom:10px">Deliver Report</div>
     <button class="dlvbtn" onclick="doEmail()"><div class="dlvico"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6.5L21 7"/></svg></div><div><div class="dlvtit">Email Report</div><div class="dlvsub" id="emailtolbl">Opens mail app with report summary</div></div></button>
@@ -857,7 +858,7 @@ var OUTSIDE=['Stair step brick cracks','Vertical brick cracks','Expansion joint 
 var LIMITS=['Furniture','Floor coverings','Vegetation at slab','Locked room','Recent paint or repairs'];
 var REPAIR=['None observed','Observed','Reported by owner','Documents provided'];
 var DEG=['Minor','Moderate','Significant'];
-function blankCk(){ return {kind:'Homeowner',hw:'',lw:'',move:[],main:'',slope:'',slopeAt:'',repair:'',repairAt:'',repairEv:[],repairNote:'',soil:'Leave out',soilAt:'',soilData:null,soilErr:'',soilEdit:null,trees:[],site:[],limits:[],distress:{},lev:'',notes:'',edit:null,base:'',drawn:false}; }
+function blankCk(){ return {kind:'Homeowner',hw:'',lw:'',move:[],main:'',slope:'',slopeAt:'',repair:'',repairAt:'',repairEv:[],repairNote:'',soil:'Leave out',soilAt:'',soilData:null,soilErr:'',soilEdit:null,trecD:'',crawl:'',crawlWhy:'',trees:[],site:[],limits:[],distress:{},lev:'',notes:'',edit:null,base:'',drawn:false}; }
 var ck=blankCk();
 
 function low(t){ return t.toLowerCase(); }
@@ -889,7 +890,7 @@ var CKV={
       '<div class="cks">'+seen.map(function(x){return chip('p.cap.'+i,x,p.cap===x);}).join('')+'<button type="button" class="ckc" data-act="drop" data-i="'+i+'">Remove photo</button></div></div>'; }).join('');
   },
   kind:function(){ return chips('kind',KINDS,ck.kind); },
-  soil:soilCard,
+  soil:soilCard, trec:trecCard,
   hw:function(){ return nine('hw',ck.hw); },
   lw:function(){ return nine('lw',ck.lw); },
   seen:function(){
@@ -1010,6 +1011,9 @@ document.querySelector('.scroll').addEventListener('click',function(e){
     if(act==='copy'){ var hand=function(){ ta.focus(); ta.select(); b.textContent='Selected. Use Copy on your phone'; }; if(navigator.clipboard) navigator.clipboard.writeText(ta.value).then(function(){b.textContent='Copied';},hand); else hand(); return; }
     if(act==='own'){ if(ta.value.trim()&&!confirm('Clear this text and write your own? You can rebuild it from the answers later.')) return; ck.edit=''; ck.base=''; opinionApproved=false; }
     if(act==='drop'){ if(!confirm('Remove this photo from the report?')) return; fileData.pics.splice(+b.dataset.i,1); document.getElementById('picmsg').textContent=''; }
+    if(act==='trec'){ trecMake(); return; }
+    if(act==='trecsend'){ trecSend(); return; }
+    if(act==='trecgo'){ go(0); document.querySelector('[data-ck="kind"]').scrollIntoView({block:'center'}); return; }
     if(act==='soilgo'){ soilRun(true); return; }
     if(act==='soilredo') ck.soilEdit=null;
     if(act==='soilcopy'){ navigator.clipboard.writeText(soilCopy()).then(function(){b.textContent='Copied';},function(){b.textContent='Could not copy';}); return; }
@@ -1027,6 +1031,7 @@ document.querySelector('.scroll').addEventListener('click',function(e){
     else if(Array.isArray(ck[k])) flip(ck[k],v);
     else ck[k]=ck[k]===v&&k!=='kind'&&k!=='main'&&k!=='soil'?'':v;
   }
+  if(host==='trec'&&!act){ trecFile=null; trecMsg=''; }
   drawCk(host); if(host==='seen'&&fileData.pics.length) drawCk('pics'); if(act==='own') document.getElementById('opinionta').focus();
   changed({type:'ck',target:document.body});
 });
@@ -1040,6 +1045,7 @@ document.querySelector('.scroll').addEventListener('input',function(e){
   if(!k) return;
   var q=k.split('.'), v=e.target.value;
   if(q[0]==='t') ck.trees[q[2]][q[1]]=v; else if(q[0]==='p') fileData.pics[q[2]].cap=v; else if(q[0]==='d') ck.distress[q[2]].note=v; else ck[k]=v;
+  if(k==='crawlWhy') trecFile=null;
   if(k==='notes'){
     syncOpinion(); if(ck.edit===null) document.getElementById('opinionta').value=writeOpinion();
     document.getElementById('approvebtn').style.display=opinionApproved?'none':'block'; document.getElementById('approvedbadge').style.display=opinionApproved?'block':'none';
@@ -1090,6 +1096,7 @@ function fillReview(){
   document.getElementById('partobs').textContent='Copy observations';
   document.getElementById('partphotos').style.display=fileData.pics.length?'':'none';
   document.getElementById('partcopy').textContent=ck.kind==='TREC'?'Copy TREC foundation text':'Copy opinion text';
+  trecFile=null; drawCk('trec');
   var m=missing(), ok=opinionApproved;
   document.getElementById('rvbanner').style.background=ok?'var(--grnbg)':'var(--g100)';
   document.getElementById('vbdot').style.background=ok?'var(--grn)':'var(--g400)';
@@ -1255,6 +1262,98 @@ function soilCard(){
 }
 $('faddr').addEventListener('change',function(){ soilRun(); });
 $('faddr').addEventListener('input',function(){ if(ck.soilAt) drawCk('soil'); });
+
+// ── TREC FORM ─────────────────────────────────────────
+// Fills TREC's own form (trec/rei-7-6.pdf, prepared by tools/trec.py), so its wording is never retyped.
+// Foundations is the one item inspected. Every other item is marked Not Inspected with the reason, as TREC's instructions ask.
+var trecFile=null, trecMsg='';
+var CRAWL=['Inside the crawl space','The access opening','Not viewed'];
+function trecCard(){
+  var h='<div class="flbl" style="margin-bottom:10px">TREC Form</div>';
+  if(ck.kind!=='TREC') return h+'<div class="cksub">For a home being bought or sold. To use the official TREC form, choose TREC under Who the Opinion Is For in Step 1, then read and approve the opinion again.</div><button type="button" class="cklink" data-act="trecgo">Go to Step 1</button>';
+  h+='<div class="cksub">Your opinion, the survey and the photos on the official form, REI 7-6. Everything except Foundations is marked Not Inspected, with the reason.</div>'+
+    '<div class="ckh">How should Foundations be marked?</div>'+chips('trecD',['Inspected','Inspected and Deficient'],ck.trecD)+
+    '<div class="cksub" style="margin:8px 0 0">TREC calls an item Deficient when, in your judgment, a condition adversely and materially affects its performance, or is a hazard.</div>';
+  if(onPiers()) h+='<div class="ckh">Where was the crawl space viewed from?</div>'+chips('crawl',CRAWL,ck.crawl)+(ck.crawl==='Not viewed'?'<input type="text" data-in="crawlWhy" data-nosave style="margin-top:10px" placeholder="Why it was not viewed" aria-label="Why the crawl space was not viewed" value="'+esc(ck.crawlWhy)+'">':'');
+  h+='<button type="button" class="ckc" data-act="trec" style="margin-top:14px">Make the TREC form</button>';
+  if(trecMsg) h+='<div class="ibox'+(trecMsg==='Making the form.'?'':' amb')+'" role="status">'+esc(trecMsg)+'</div>';
+  if(trecFile) h+='<div class="ibox grn" role="status">The form is ready, '+trecFile.pages+' pages. Read it before you send it.</div><div class="cks" style="margin-top:10px"><a class="ckc" style="text-decoration:none;font-size:15px" target="_blank" href="'+trecFile.url+'">Open the form</a><button type="button" class="ckc" data-act="trecsend">Save or send</button></div>';
+  return h;
+}
+function trecNeeds(){
+  var v=function(id){return $(id).value.trim();}, m=[];
+  if(!v('fclnt')) m.push('the client name'); if(!v('faddr')) m.push('the property address'); if(!v('fdate')) m.push('the inspection date');
+  if(!st.iname||!st.ilic) m.push('an inspector with a license number'); if(!v('ffound')) m.push('the foundation type');
+  if(!ck.trecD) m.push('how Foundations should be marked');
+  if(onPiers()&&!ck.crawl) m.push('where the crawl space was viewed from');
+  if(onPiers()&&ck.crawl==='Not viewed'&&!ck.crawlWhy.trim()) m.push('why the crawl space was not viewed');
+  return m;
+}
+function trecComments(){
+  var p=[opinionText];
+  if(onPiers()) p.push(ck.crawl==='Not viewed'?'The crawl space was not viewed. '+ck.crawlWhy.trim().replace(/([^.!?])$/,'$1.'):'The crawl space was viewed from '+low(ck.crawl)+'.');
+  if(ck.trecD!=='Inspected') p.push('Inspected and Deficient are both marked because the foundation was inspected and, in the judgment of the inspector, the conditions described above adversely and materially affect its performance.');
+  return p.join('\n\n');
+}
+function trecMake(){
+  if(!approved()) return;
+  var m=trecNeeds(); if(m.length){ alert('Still needed for the TREC form: '+andList(m)+'.'); return; }
+  var mine=ck, say=function(t,f){ if(ck!==mine) return; trecMsg=t; trecFile=f||null; drawCk('trec'); };
+  say('Making the form.');
+  var get=function(u){ return fetch(u).then(function(r){ if(!r.ok) throw new Error(u); return r; }); };
+  var lib=window.PDFLib?Promise.resolve():new Promise(function(ok,no){ var e=document.createElement('script'); e.src='trec/pdf-lib.min.js'; e.onload=ok; e.onerror=function(){e.remove();no(new Error('lib'));}; document.head.appendChild(e); });
+  return Promise.all([get('trec/rei-7-6.pdf').then(function(r){return r.arrayBuffer();}),get('trec/rei-7-6.json').then(function(r){return r.json();}),lib]).then(function(a){ return trecFill(a[0],a[1]); })
+    .then(function(f){ say('',f); },function(e){ console.error(e); say(navigator.onLine===false?'The form needs a connection. Try again when you have a signal.':'The form could not be made. Try again.'); });
+}
+// TREC asks for type no smaller than 10 point, so long lines wrap and never shrink. Only the one line boxes on page 1 may shrink.
+function trecFill(bytes,F){
+  var L=PDFLib, C=COMPANIES[company], v=function(id){return $(id).value.trim();}, doc, T, font, bold, ink=L.rgb(0,0,0), pages=[], LEFT=174.5, WIDE=399, LOW=62;
+  return L.PDFDocument.load(bytes).then(function(d){ T=d; return L.PDFDocument.create(); }).then(function(d){ doc=d; return Promise.all([d.embedFont(L.StandardFonts.TimesRoman),d.embedFont(L.StandardFonts.TimesRomanBold)]); }).then(function(f){
+    font=f[0]; bold=f[1]; var ok={}; font.getCharacterSet().forEach(function(c){ok[c]=1;});
+    var plain=function(t){ return Array.from(String(t||'').normalize('NFC').replace(/[\t\u00a0\u2009\u202f]/g,' ').replace(/[\u2010\u2011\u2212]/g,'-').replace(/\u2032/g,"'").replace(/\u2033/g,'"')).map(function(c){ if(c==='\n'||ok[c.codePointAt(0)]) return c; return Array.from(c.normalize('NFKD')).filter(function(x){return ok[x.codePointAt(0)];}).join('')||(/[\u0300-\u036f\u200b-\u200d\ufe0f]/.test(c)?'':'?'); }).join(''); };
+    var wrap=function(t,w){ var out=[]; plain(t).split('\n').forEach(function(q){ var line=''; q.split(/ +/).forEach(function(x){
+        while(font.widthOfTextAtSize(x,10)>w){ var n=x.length; while(font.widthOfTextAtSize(x.slice(0,n),10)>w) n--; if(line){out.push(line);line='';} out.push(x.slice(0,n)); x=x.slice(n); }
+        if(line&&font.widthOfTextAtSize(line+' '+x,10)>w){ out.push(line); line=x; } else line=line?line+' '+x:x; }); out.push(line); }); return out; };
+    var add=function(n){ return doc.copyPages(T,[n]).then(function(p){ doc.addPage(p[0]); pages.push([p[0],n]); return p[0]; }); };
+    var text=function(p,t,x,y,f){ p.drawText(plain(t),{x:x,y:y,size:10,font:f||font,color:ink}); };
+    var fit=function(p,t,a){ t=plain(t).replace(/\n/g,' '); var z=Math.min(10,10*a[2]/Math.max(1,font.widthOfTextAtSize(t,10))); p.drawText(t,{x:a[0],y:a[1],size:z,font:font,color:ink}); };
+    var tick=function(p,x,y){ [[-1,-1,1,1],[-1,1,1,-1]].forEach(function(q){ p.drawLine({start:{x:x+3.4*q[0],y:y+3.4*q[1]},end:{x:x+3.4*q[2],y:y+3.4*q[3]},thickness:1.4,color:ink}); }); };
+    var pic=function(u){ var go=function(d){ return fetch(d).then(function(r){return r.arrayBuffer();}).then(function(b){ return /^data:image\/png/.test(d)?doc.embedPng(b):doc.embedJpg(b); }); };
+      if(/^data:image\/(png|jpeg)/.test(u)) return go(u);
+      var i=new Image(); i.src=u; return i.decode().then(function(){ var c=document.createElement('canvas'); c.width=i.naturalWidth; c.height=i.naturalHeight; c.getContext('2d').drawImage(i,0,0); return go(c.toDataURL('image/jpeg',.88)); }); };
+    var cur, y, more=function(){ return add(7).then(function(p){ cur=p; text(p,'A. Foundations, continued',110.5,684,bold); y=664; }); };
+    var write=function(lines){ return lines.reduce(function(q,l){ return q.then(function(){ return y<LOW?more():null; }).then(function(){ if(l) text(cur,l,LEFT,y); y-=l?12.4:7; }); },Promise.resolve()); };
+    var image=function(im,x,top,w,h){ var k=Math.min(w/im.width,h/im.height), W=im.width*k, H=im.height*k; cur.drawImage(im,{x:x+(w>400?(w-W)/2:0),y:top-H,width:W,height:H}); return H; };
+    return add(0).then(function(p){
+      fit(p,v('fclnt'),F.head['Name of Client']); fit(p,v('fdate'),F.head['Date of Inspection']); fit(p,v('faddr'),F.head['Address of Inspected Property']); fit(p,st.iname,F.head['Name of Inspector']); fit(p,st.ilic,F.head['TREC License']);
+      return add(1);
+    }).then(function(p){
+      wrap('Inspection company: '+(C.legal||C.full)+'. This is a single item inspection of the foundation only. All other items are marked Not Inspected for that reason. Elevation readings are approximate, and they describe the foundation at the time of inspection.',F.extra[2]).forEach(function(l,i){ text(p,l,F.extra[0],F.extra[1]-i*12.4); });
+      return add(2);
+    }).then(function(p){
+      cur=p; fit(p,v('ffound'),[F.type[0],F.type[1],574-F.type[0]]);
+      tick(p,F.found[0][0],F.found[1]); if(ck.trecD!=='Inspected') tick(p,F.found[0][3],F.found[1]);
+      y=F.found[2]; return write(wrap(trecComments(),WIDE));
+    }).then(function(){
+      if(!st.needsElev||!/^data:image\//.test(fileData.elev||'')) return;
+      return pic(fileData.elev).then(function(im){ return more().then(function(){ text(cur,'Approximate elevation survey, in inches',LEFT,y,bold); image(im,40,y-10,532,y-10-LOW); }); });
+    }).then(function(){
+      var n=0, all=fileData.pics, step=function(i){ if(i>=all.length) return; return (i%4?Promise.resolve():more().then(function(){ text(cur,'Foundation photographs',LEFT,y,bold); })).then(function(){return pic(all[i].src);}).then(function(im){
+        var x=i%2?312:40, top=i%4>1?y-314:y-12; n++; var h=image(im,x,top,260,252); wrap(n+'. '+[all[i].at,all[i].cap.trim()].filter(Boolean).join(', '),260).slice(0,4).forEach(function(l,j){ text(cur,l,x,top-h-12-j*11.5); }); return step(i+1); }); };
+      return step(0);
+    }).then(function(){
+      return [3,4,5,6].reduce(function(q,n){ return q.then(function(){return add(n);}).then(function(p){ F.rows[n].forEach(function(w){ tick(p,w[0][1],w[1]); text(p,'Not inspected. This was a single item inspection of the foundation only.',w[3],w[2]); }); }); },Promise.resolve());
+    }).then(function(){
+      pages.forEach(function(q,i){ var t='Page '+(i+1)+' of '+pages.length; if(i>1) fit(q[0],v('faddr'),[131,748,440]); if(i) q[0].drawText(t,{x:306-font.widthOfTextAtSize(t,12)/2,y:F.number[q[1]],size:12,font:font,color:ink}); });
+      doc.setTitle('Property Inspection Report Form, '+plain(v('faddr'))); doc.setAuthor(plain(st.iname)); doc.setCreator('R Point'); return doc.save();
+    }).then(function(b){ var f=new File([b],'TREC Report '+v('faddr').replace(/[^\w ]+/g,'').slice(0,60)+'.pdf',{type:'application/pdf'}); return {file:f,url:URL.createObjectURL(f),pages:pages.length}; });
+  });
+}
+function trecSend(){
+  var f=trecFile&&trecFile.file; if(!f) return;
+  if(navigator.canShare&&navigator.canShare({files:[f]})) navigator.share({files:[f]}).catch(function(){});
+  else { var a=document.createElement('a'); a.href=trecFile.url; a.download=f.name; a.click(); }
+}
 
 // ── REPORT ────────────────────────────────────────────
 // A plan set: navy cover, white sheets inside. A sheet that runs over first steps its type down, then continues on another sheet.
@@ -1433,7 +1532,7 @@ var COMPANIES={
       ['Plumbing','Have under-slab plumbing tested periodically, particularly if unexplained moisture or elevation anomalies are observed. Subsurface leaks are a leading cause of localized settlement.'],
       ['Monitoring','Note dates and locations of any new cracking, sticking doors, or floor slope changes. Photographic documentation provides useful baseline data for future evaluations.'],
       ['Re-Evaluation','Consider a follow-up evaluation every 2&ndash;3 years under normal conditions, or sooner if new symptoms appear or significant weather events occur.']]},
-  imperialpro:{name:'Imperial Pro',full:'Imperial Pro Inspection',api:'/api/imperialpro/',progress:false,report:false}
+  imperialpro:{name:'Imperial Pro',full:'Imperial Pro Inspection',legal:'Imperial Pro Inspection LLC',api:'/api/imperialpro/',progress:false,report:false}
 };
 var JOB_STATUS=[['on_the_way','On the way'],['on_site','On site'],['inspection_complete','Inspection complete'],['report_sent','Report sent']];
 var query=new URLSearchParams(location.search);
