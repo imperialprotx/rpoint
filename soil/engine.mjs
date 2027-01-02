@@ -38,9 +38,11 @@ export async function locate(text) {
   if (!n || street.length < 2) throw new Stop(400, 'address');
   const name = all.slice(1).find((w) => w.length > 2 && !Object.values(SHORT).includes(w));
   let texas = null, answered = false;
+  // The Census is asked at the same time, so a slow Texas list does not double the wait. Its answer is only used when Texas has none.
+  const census = get(`${CENSUS}?${new URLSearchParams({ address: text, benchmark: 'Public_AR_Current', format: 'json' })}`).then((r) => r.json()).catch(() => null);
   if (zip || name) try {
     const where = `add_number='${n[1]}' AND ` + (zip ? `post_code='${zip}'` : `UPPER(st_name) LIKE '${name}%'`);
-    const r = await get(TEXAS, { method: 'POST', body: new URLSearchParams({ where, outFields: 'full_addr,post_comm,post_code', returnGeometry: 'true', outSR: '4326', f: 'json' }) });
+    const r = await get(TEXAS, { method: 'POST', body: new URLSearchParams({ where, outFields: 'full_addr,post_comm,post_code', returnGeometry: 'true', outSR: '4326', f: 'json' }) }, 20000);
     const d = await r.json(); answered = Array.isArray(d.features);
     const list = (d.features || []).map((f) => ({ w: words(f.attributes.full_addr || ''), f }));
     let hit = list.filter((x) => starts(all, x.w)).sort((a, b) => b.w.length - a.w.length);
@@ -52,34 +54,87 @@ export async function locate(text) {
   } catch (e) { if (e instanceof Stop) throw e; }
   if (texas) { const a = texas.attributes; return { lat: texas.geometry.y, lon: texas.geometry.x, matched: [a.full_addr, a.post_comm, 'TX ' + a.post_code].filter(Boolean).join(', '), placed: 'address' }; }
   try {
-    const d = await (await get(`${CENSUS}?${new URLSearchParams({ address: text, benchmark: 'Public_AR_Current', format: 'json' })}`)).json();
-    answered = true;
+    const d = await census;
     // The Census returns its closest guess, which can be another street, so the street has to be the one that was typed.
     const m = (d.result?.addressMatches || []).find((x) => starts(all, words(x.matchedAddress.split(',')[0])) && (!zip || x.addressComponents.zip === zip));
     if (m) return { lat: m.coordinates.y, lon: m.coordinates.x, matched: m.matchedAddress, placed: 'street' };
   } catch {}
+  // Only the Texas list can say that an address does not exist.
   throw answered ? new Stop(404, 'address_not_found') : new Stop(503, 'lookup_down');
 }
 
 // ── Point to soil ─────────────────────────────────────
 const units = async (wkt) => (await usda(`SELECT DISTINCT mukey FROM SDA_Get_Mukey_from_intersection_with_WktWgs84('${wkt}')`)).map((x) => String(x.mukey)).filter((k) => /^\d+$/.test(k));
 
+// ── Approximate PVR, by TxDOT's published method Tex-124-E ─
+// The same steps as TxDOT's own worksheet (tx124.xlsm, June 2024), and it has to keep giving the worksheet's answer.
+// Rise in inches by load in psi (rows, 0 to 15) and free swell in percent (columns, 0 to 35 by fives).
+const RISE = [
+  [0,0,0,0,0,0,0,0],
+  [0,0.1546,0.4265,0.5923,0.782,0.9329,1.1222,1.2767],
+  [0,0.2594,0.7734,1.1103,1.4993,1.8047,2.1827,2.4954],
+  [0,0.326,1.0525,1.5617,2.1562,2.6188,3.1845,3.6583],
+  [0,0.3647,1.2747,1.9539,2.7571,3.3783,4.1302,4.7675],
+  [0,0.3845,1.45,2.2936,3.3059,4.0861,5.0224,5.825],
+  [0,0.3925,1.5872,2.587,3.8065,4.7452,5.8637,6.8329],
+  [0,0.3947,1.6943,2.8402,4.2628,5.3584,6.6567,7.7931],
+  [0,0.3952,1.7783,3.0585,4.6782,5.9286,7.4038,8.7076],
+  [0,0.4,1.8452,3.2468,5.0562,6.4583,8.1074,9.5783],
+  [0,0.4,1.9,3.4096,5.4,6.95,8.7696,10.4069],
+  [0,0.4,1.9467,3.5511,5.7127,7.4063,9.3929,11.1954],
+  [0,0.4,1.9885,3.6748,5.9972,7.8295,9.9793,11.9453],
+  [0,0.4,2.0274,3.7839,6.2561,8.2218,10.531,12.6586],
+  [0,0.4,2.0645,3.8809,6.4922,8.5855,11.0498,13.3367],
+  [0,0.4,2.1,3.9682,6.7077,8.9225,11.5379,13.9813],
+];
+const curve = (load, swell) => { const row = RISE[Math.min(15, Math.floor(load))], s = Math.min(35, Math.max(0, swell)), i = Math.min(6, Math.floor(s / 5)); return row[i] + (row[i + 1] - row[i]) * (s / 5 - i); };
+// parts: [{ bottom (ft), pi, fines (percent passing No. 40) }], from the surface down. moisture: 'dry' | 'average' | 'wet'.
+export function rise(parts, moisture) {
+  let total = 0, top = 0, above = 0, was = 0;
+  parts.forEach((p, i) => {
+    const swell = p.pi > 60 ? 0.429 * p.pi - 11 : moisture === 'dry' ? 0.325 * p.pi - 1.75 : moisture === 'wet' ? 0.217 * p.pi - 2.9 : 0.294 * p.pi - 2.9;
+    const free = Math.round(swell * 1.07 + 2.6), load = (top + p.bottom) / 2;
+    const from = i ? (free > 0 && curve(above, free)) || was : 0, to = (free > 0 && curve(load, free)) || from;
+    total += (to - from) * p.fines / 100; was = to; above = load; top = p.bottom;
+  });
+  return total;
+}
+// USDA records stop near 6.7 feet and the method wants 15. So two depths are worked out: as recorded, and with the deepest recorded soil carried down to 15 feet.
+// Where USDA records rock, nothing is carried below it. Inspectors see both, and never one number as if it were measured.
+export function pvr(layers, rock) {
+  const known = layers.filter((h) => h.clay !== null || h.lep !== null);
+  if (!known.length || known.some((h) => h.pi === null || h.fines === null)) return null;
+  const end = known.at(-1).bottom / 30.48;
+  const split = (deep) => {
+    const out = [];
+    for (let t = 0; t < deep - 0.05; t += 2) {
+      const b = Math.min(t + 2, deep); let w = 0, pi = 0, fines = 0;
+      known.forEach((h, i) => { const lo = Math.max(t, h.top / 30.48), hi = Math.min(b, i === known.length - 1 ? Math.max(deep, end) : h.bottom / 30.48), d = Math.max(0, hi - lo); w += d; pi += d * h.pi; fines += d * h.fines; });
+      if (w) out.push({ bottom: b, pi: pi / w, fines: fines / w });
+    }
+    return out;
+  };
+  const both = (deep) => { const p = split(deep); return { depthFeet: one(deep), average: one(rise(p, 'average')), dry: one(rise(p, 'dry')) }; };
+  return { method: 'TxDOT Tex-124-E', recorded: both(Math.min(15, end)), carried: rock || end >= 15 ? null : both(15) };
+}
+
 // One soil: its layers, the average for the top 5 feet by thickness, and the strongest layer at least 6 inches thick that starts inside them.
 export function soil(rows) {
   const c = rows[0], DEEP = 152;
-  const layers = rows.filter((h) => num(h.hzdept_r) !== null && num(h.hzdepb_r) !== null).map((h) => ({ top: num(h.hzdept_r), bottom: num(h.hzdepb_r), lep: num(h.lep_r), clay: num(h.claytotal_r), ll: num(h.ll_r), pi: num(h.pi_r) }));
+  const layers = rows.filter((h) => num(h.hzdept_r) !== null && num(h.hzdepb_r) !== null).map((h) => ({ top: num(h.hzdept_r), bottom: num(h.hzdepb_r), lep: num(h.lep_r), clay: num(h.claytotal_r), ll: num(h.ll_r), pi: num(h.pi_r), fines: num(h.sieveno40_r) }));
   const upper = layers.filter((h) => h.top < DEEP && h.lep !== null), thick = (h) => Math.min(h.bottom, DEEP) - h.top;
-  const total = upper.reduce((s, h) => s + thick(h), 0), deep = Math.min(DEEP, Math.max(0, ...layers.map((h) => h.bottom)));
+  const total = upper.reduce((s, h) => s + thick(h), 0), ground = layers.filter((h) => h.clay !== null || h.lep !== null), deep = Math.min(DEEP, Math.max(0, ...ground.map((h) => h.bottom)));   // rock has neither number
   const average = total && total >= deep * 0.75 ? one(upper.reduce((s, h) => s + h.lep * thick(h), 0) / total) : null;   // no average when much of the depth has no number
   const strongest = upper.filter((h) => thick(h) >= 15).sort((a, b) => b.lep - a.lep)[0] || null;
   // Plastic clay cannot have almost no shrink and swell. USDA's records for Bernard clay loam say 0.2 where the same soil elsewhere says 7. Such a soil gets no rating.
   const doubt = layers.some((h) => h.lep !== null && h.lep < 1 && h.clay >= 35 && h.pi >= 20);
   const clayey = layers.filter((h) => h.clay !== null && h.clay >= 35);   // USDA calls 35 percent and up clayey
+  const rock = ground.length < layers.length && layers.at(-1) !== ground.at(-1);
   return {
-    name: c.compname, percent: num(c.comppct_r), lepAverage: average, lepStrongest: strongest && strongest.lep,
+    name: c.compname, percent: num(c.comppct_r), averagedTo: inches(deep), rockAt: rock ? inches(ground.at(-1)?.bottom ?? 0) : null, lepAverage: average, lepStrongest: strongest && strongest.lep,
     strongestAt: strongest && { top: inches(strongest.top), bottom: inches(strongest.bottom) },
-    ratingAverage: doubt ? null : rate(average), ratingStrongest: doubt ? null : rate(strongest && strongest.lep), doubt,
-    clay: clayey.length ? { starts: inches(clayey[0].top), ends: inches(clayey.at(-1).bottom), toEndOfRecord: clayey.at(-1) === layers.at(-1) } : null,
+    ratingAverage: doubt ? null : rate(average), ratingStrongest: doubt ? null : rate(strongest && strongest.lep), doubt, pvr: pvr(layers, rock),
+    clay: clayey.length ? { starts: inches(clayey[0].top), ends: inches(clayey.at(-1).bottom), toEndOfRecord: clayey.at(-1) === ground.at(-1) } : null,
     layers: layers.map((h) => ({ ...h, top: inches(h.top), bottom: inches(h.bottom) })),
   };
 }
@@ -88,7 +143,7 @@ export async function unit(mukey, env) {
   const kept = await env.SOIL?.get(VERSION + mukey, 'json').catch(() => null);
   if (kept) return kept;
   const [rows, marks] = await Promise.all([
-    usda(`SELECT mu.muname,l.areaname,c.cokey,c.compname,c.comppct_r,c.majcompflag,c.compkind,h.hzdept_r,h.hzdepb_r,h.lep_r,h.claytotal_r,h.ll_r,h.pi_r FROM mapunit mu JOIN legend l ON l.lkey=mu.lkey LEFT JOIN component c ON c.mukey=mu.mukey LEFT JOIN chorizon h ON h.cokey=c.cokey WHERE mu.mukey='${mukey}' ORDER BY c.comppct_r DESC,c.cokey,h.hzdept_r`),
+    usda(`SELECT mu.muname,l.areaname,c.cokey,c.compname,c.comppct_r,c.majcompflag,c.compkind,h.hzdept_r,h.hzdepb_r,h.lep_r,h.claytotal_r,h.ll_r,h.pi_r,h.sieveno40_r FROM mapunit mu JOIN legend l ON l.lkey=mu.lkey LEFT JOIN component c ON c.mukey=mu.mukey LEFT JOIN chorizon h ON h.cokey=c.cokey WHERE mu.mukey='${mukey}' ORDER BY c.comppct_r DESC,c.cokey,h.hzdept_r`),
     usda(`SELECT c.cokey,i.mrulename,i.ruledepth,i.interphrc FROM component c JOIN cointerp i ON i.cokey=c.cokey WHERE c.mukey='${mukey}' AND i.ruledepth<2 AND i.mrulename IN ('ENG - Dwellings W/O Basements','ENG - Dwellings With Basements') ORDER BY i.mrulename,i.ruledepth,i.interphr DESC`),
   ]);
   if (!rows.length) return null;
@@ -105,7 +160,7 @@ export async function unit(mukey, env) {
   }));
   // For a soil in doubt, what USDA records for the same soil in the same survey area, under its own name and never as this spot's number.
   for (const s of soils.filter((x) => x.doubt && /^[A-Za-z ]+$/.test(x.name))) {
-    const rest = await usda(`SELECT mu.muname,c.cokey,c.compname,c.comppct_r,h.hzdept_r,h.hzdepb_r,h.lep_r,h.claytotal_r,h.ll_r,h.pi_r FROM component c JOIN mapunit mu ON mu.mukey=c.mukey JOIN legend l ON l.lkey=mu.lkey JOIN chorizon h ON h.cokey=c.cokey WHERE c.compname='${s.name}' AND c.majcompflag='Yes' AND l.areaname='${rows[0].areaname.replace(/'/g, "''")}' AND mu.mukey<>'${mukey}' ORDER BY c.cokey,h.hzdept_r`);
+    const rest = await usda(`SELECT mu.muname,c.cokey,c.compname,c.comppct_r,h.hzdept_r,h.hzdepb_r,h.lep_r,h.claytotal_r,h.ll_r,h.pi_r,h.sieveno40_r FROM component c JOIN mapunit mu ON mu.mukey=c.mukey JOIN legend l ON l.lkey=mu.lkey JOIN chorizon h ON h.cokey=c.cokey WHERE c.compname='${s.name}' AND c.majcompflag='Yes' AND l.areaname='${rows[0].areaname.replace(/'/g, "''")}' AND mu.mukey<>'${mukey}' ORDER BY c.cokey,h.hzdept_r`);
     s.elsewhere = Object.values(Object.groupBy(rest, (x) => 'c' + x.cokey)).map((p) => ({ mapUnit: p[0].muname, ...soil(p) })).filter((x) => !x.doubt && x.ratingAverage).map(({ mapUnit, lepAverage, ratingAverage }) => ({ mapUnit, lepAverage, ratingAverage }));
   }
   const u = {
